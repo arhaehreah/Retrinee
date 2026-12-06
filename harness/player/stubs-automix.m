@@ -51,8 +51,17 @@ void SGRHarnessSetTransition(SGTransitionFacts *facts) {
 NSNotificationName const SGTransitionSettingsDidChangeNotification = @"SGTransitionSettingsDidChangeNotification";
 NSNotificationName const RTAutoMixStateChanged = @"RTAutoMixStateChanged";
 static SGTransitionSettings sg_settings = {NO, YES, 5000};
+static BOOL sg_transitionActive;
 static NSUInteger sg_settingWrites;
 NSUInteger SGRHarnessSettingWrites(void) { return sg_settingWrites; }
+BOOL SGAutoMixTransitionInProgress(void) { return sg_transitionActive; }
+void SGRHarnessSetTransitionActive(BOOL active) {
+    sg_transitionActive = active;
+    [NSNotificationCenter.defaultCenter postNotificationName:RTAutoMixStateChanged object:nil userInfo:@{
+        @"state": active ? @"transition-started" : @"transition-ended",
+        @"active": @(active), @"progress": @(active ? 0.25 : 1)
+    }];
+}
 void SGRHarnessSetSpotifySettings(SGTransitionSettings settings) {
     sg_settings = settings;
     dispatch_async(dispatch_get_main_queue(), ^{

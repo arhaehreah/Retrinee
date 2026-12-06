@@ -201,8 +201,6 @@ static void analyzePixieExport(NSString *uri, SGAutoMixAnalysisCompletion comple
     });
 }
 
-NSNotificationName const RTAutoMixStateChanged = @"RTAutoMixStateChanged";
-
 static NSDictionary *sg_pairIdentity;
 static SGAutoMixTrackAnalysis *sg_outgoingAnalysis, *sg_incomingAnalysis;
 static RTMixPlan sg_plan;

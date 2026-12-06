@@ -3,8 +3,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-FOUNDATION_EXPORT NSNotificationName const RTAutoMixStateChanged;
-
 // Main-thread lookup for the analyzed playing -> first future pair. Queue UIDs keep repeated
 // occurrences distinct; nil UIDs match only nil UIDs.
 BOOL RTAutoMixPlanForTransition(NSString *fromURI, NSString * _Nullable fromUID,

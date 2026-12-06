@@ -234,16 +234,17 @@ static void startProbe(void) {
 #pragma mark - the Adaptive style
 
 // While the Adaptive style is on, each time the playing song or the next one changes (or metadata for either arrives)
-// the crossfade length Spotify reads at its next transition is set again, from the pair's tempo and lengths
-// (AutoMixAdaptive.h). Tempo is read from Spotify's automix.* cue-point metadata, which only some songs carry;
-// without it the length follows the songs' durations. Nothing else is written, the queue and playback are untouched.
+// the crossfade length Spotify reads at its next transition is set again. An exact analyzed pair with a known-time
+// Crossfade can supply the planner's duration; otherwise the existing Spotify cue-tempo/track-length heuristic
+// (AutoMixAdaptive.h) remains the fallback. No other Spotify setting, the queue, or playback is changed.
 @interface SGAutoMixAdaptiveController : NSObject <SGPlayerStateObserver>
+- (void)analysisStateChanged:(NSNotification *)notification;
+- (void)transitionFactsChanged:(NSNotification *)notification;
 @end
 
-@implementation SGAutoMixAdaptiveController {
-    NSString *_fromURI, *_toURI;
-    NSUInteger _metadataCount;
-}
+@interface SPTPlayerTrack (SGAutoMixAdaptiveIdentity)
+@property (nonatomic, readonly) NSString *UID;
+@end
 
 static double metadataNumber(NSDictionary *metadata, NSString *key) {
     id value = metadata[key];
@@ -252,6 +253,32 @@ static double metadataNumber(NSDictionary *metadata, NSString *key) {
     scanner.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     double n;
     return [scanner scanDouble:&n] && scanner.isAtEnd && isfinite(n) && n > 0 ? n : 0;
+}
+
+static NSString *trackUID(SPTPlayerTrack *track) {
+    id value = [track respondsToSelector:@selector(UID)] ? track.UID : nil;
+    return [value isKindOfClass:NSString.class] && [value length] ? value : nil;
+}
+
+static BOOL sameIdentityValue(id a, id b) {
+    return a == b || [a isEqual:b];
+}
+
+static long plannedBlendMilliseconds(NSString *fromURI, NSString *fromUID, NSString *toURI, NSString *toUID) {
+    SGTransitionFacts *facts = SGAutoMixCurrentTransition();
+    if (!facts || facts.kind != SGTransitionKindCrossfade || !facts.timesKnown ||
+        ![facts.fromURI isEqual:fromURI] || !sameIdentityValue(facts.fromUID, fromUID) ||
+        ![facts.toURI isEqual:toURI] || !sameIdentityValue(facts.toUID, toUID)) return 0;
+    RTMixPlan plan;
+    if (!RTAutoMixPlanForTransition(fromURI, fromUID, toURI, toUID, &plan) ||
+        plan.style == RTMixStyleUnavailable || plan.style == RTMixStyleGapless) return 0;
+    return SGAdaptivePlanBlendMilliseconds(plan.durationSeconds);
+}
+
+@implementation SGAutoMixAdaptiveController {
+    NSString *_fromURI, *_fromUID, *_toURI, *_toUID;
+    NSUInteger _metadataCount;
+    long _plannedMilliseconds;
 }
 
 - (void)playerStateDidReport:(SPTPlayerState *)state {
@@ -266,25 +293,49 @@ static double metadataNumber(NSDictionary *metadata, NSString *key) {
     SPTPlayerTrack *from = state.track, *to = next;
     NSString *fromURI = SGURIString(from.URI), *toURI = SGURIString(to.URI);
     if (!fromURI.length || !toURI.length) return;
+    NSString *fromUID = trackUID(from), *toUID = trackUID(to);
     NSDictionary *fromMetadata = [from.metadata isKindOfClass:NSDictionary.class] ? from.metadata : @{};
     NSDictionary *toMetadata = [to.metadata isKindOfClass:NSDictionary.class] ? to.metadata : @{};
     // Counted rather than compared: a new count is metadata that came after its track, as the probe does it.
     NSUInteger count = fromMetadata.count + toMetadata.count;
-    if ([fromURI isEqualToString:_fromURI] && [toURI isEqualToString:_toURI] && count == _metadataCount) return;
-    _fromURI = fromURI; _toURI = toURI; _metadataCount = count;
+    long plannedMilliseconds = plannedBlendMilliseconds(fromURI, fromUID, toURI, toUID);
 
     // The tempo the outgoing song leaves at and the incoming one arrives at, as Spotify's cue points give them.
     double outTempo = metadataNumber(fromMetadata, @"automix.fade_out_cuepoint.tempo");
     double inTempo = metadataNumber(toMetadata, @"automix.fade_in_cuepoint.tempo");
-    long milliseconds = SGAdaptiveBlendMilliseconds(outTempo, inTempo, metadataNumber(fromMetadata, @"duration"),
-                                                    metadataNumber(toMetadata, @"duration"));
+    long milliseconds = plannedMilliseconds > 0 ? plannedMilliseconds :
+        SGAdaptiveBlendMilliseconds(outTempo, inTempo, metadataNumber(fromMetadata, @"duration"),
+                                    metadataNumber(toMetadata, @"duration"));
     SGTransitionSettings s;
-    if (!SGTransitionSettingsRead(&s) || (s.milliseconds == milliseconds && s.crossfade && s.automix)) return;
+    if (!SGTransitionSettingsRead(&s)) return;
+    BOOL samePair = sameIdentityValue(_fromURI, fromURI) && sameIdentityValue(_fromUID, fromUID) &&
+        sameIdentityValue(_toURI, toURI) && sameIdentityValue(_toUID, toUID) &&
+        count == _metadataCount && plannedMilliseconds == _plannedMilliseconds;
+    if (samePair && s.milliseconds == milliseconds && s.crossfade && s.automix) return;
+    if (s.milliseconds == milliseconds && s.crossfade && s.automix) {
+        _fromURI = fromURI; _fromUID = fromUID; _toURI = toURI; _toUID = toUID;
+        _metadataCount = count; _plannedMilliseconds = plannedMilliseconds;
+        return;
+    }
     s.milliseconds = milliseconds;
     s.crossfade = YES;
     s.automix = YES;
-    SGTransitionSettingsWrite(s);
-    SGLog(@"automix adaptive: %@ -> %@, tempo %.1f -> %.1f BPM, blend %ld ms", fromURI, toURI, outTempo, inTempo, milliseconds);
+    if (!SGTransitionSettingsWrite(s)) return;
+    _fromURI = fromURI; _fromUID = fromUID; _toURI = toURI; _toUID = toUID;
+    _metadataCount = count; _plannedMilliseconds = plannedMilliseconds;
+    SGLog(@"automix adaptive: %@ -> %@, tempo %.1f -> %.1f BPM, blend %ld ms%@",
+          fromURI, toURI, outTempo, inTempo, milliseconds,
+          plannedMilliseconds > 0 ? @" (analyzed plan)" : @"");
+}
+
+- (void)analysisStateChanged:(NSNotification *)notification {
+    NSString *status = notification.userInfo[@"state"];
+    if (![status isEqual:@"analyzing"] && ![status isEqual:@"planned"] && ![status isEqual:@"idle"]) return;
+    [self playerStateDidReport:SGPlayerState()];
+}
+
+- (void)transitionFactsChanged:(NSNotification *)notification {
+    [self playerStateDidReport:SGPlayerState()];
 }
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
@@ -298,6 +349,10 @@ static void startAdaptive(void) {
     dispatch_once(&once, ^{
         controller = [SGAutoMixAdaptiveController new];
         SGAddPlayerStateObserver(controller);
+        [NSNotificationCenter.defaultCenter addObserver:controller selector:@selector(analysisStateChanged:)
+                                                    name:RTAutoMixStateChanged object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:controller selector:@selector(transitionFactsChanged:)
+                                                    name:SGAutoMixTransitionDidChangeNotification object:nil];
     });
 }
 

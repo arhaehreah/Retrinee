@@ -8,6 +8,7 @@
 #import "AutoMix.h"
 #import "SGTransitionFactsInternal.h"
 #import "AutoMixAdaptive.h"
+#import "SGAutoMixAnalysis.h"
 
 @interface SPTCoreProductState : NSObject
 - (NSString *)stringForKey:(NSString *)key;
@@ -86,6 +87,7 @@ void SGAutoMixApply(BOOL on) {
         [defaults removeObjectForKey:SGKeyAutoMixSaved];
         SGLog(@"automix: off, Spotify back to %@", describe(before));
     }
+    SGAutoMixAnalysisReconcile();
 }
 
 // The saved array is there exactly while the switch has taken effect, so a mismatch is a switch flipped before
@@ -94,6 +96,7 @@ void SGAutoMixReconcile(void) {
     BOOL on = SGFlag(SGKeyAutoMix, NO);
     if (on != ([NSUserDefaults.standardUserDefaults arrayForKey:SGKeyAutoMixSaved].count == 3)) SGAutoMixApply(on);
     SGAutoMixRefreshTransition();
+    SGAutoMixAnalysisReconcile();
 }
 
 SGAutoMixStyle SGAutoMixCurrentStyle(void) {
@@ -387,4 +390,5 @@ NSDictionary *SGAutoMixProbeCommand(NSDictionary *p, NSString **error) {
     SGRequireClasses(@[@"SPTCoreProductState"]);
     if (SGFlag(SGKeyAutoMix, NO)) { startProbe(); startAdaptive(); }
     dispatch_async(dispatch_get_main_queue(), ^{ SGAutoMixStartTransitionObserver(); });
+    SGAutoMixAnalysisStart();
 }

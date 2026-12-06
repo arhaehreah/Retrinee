@@ -720,6 +720,7 @@
 "settings.automix.preview.off.title" = "모든 노래가 끝까지 재생됨";
 "settings.automix.showprogress.title" = "진행 막대에 전환 표시";
 "settings.automix.showqueue.title" = "대기열에 전환 표시";
+"settings.automix.style.choice.adaptive" = "어댑티브 (Apple 스타일)";
 "settings.automix.style.choice.beatmatched" = "비트 일치";
 "settings.automix.style.choice.crossfade" = "크로스페이드";
 "settings.automix.style.title" = "스타일";
@@ -2834,6 +2835,11 @@
 "settings.player.preview.demo_value.format" = "%@, 클립 없을 때: %@";
 "settings.player.queue.blend.crossfade" = "크로스페이드, %ld초";
 "settings.player.queue.blend.spotify" = "Spotify AutoMix";
+"settings.player.queue.blend.plan" = "예정: %@";
+"settings.player.queue.blend.plan.beatmatch" = "비트 매칭 + 베이스 교대";
+"settings.player.queue.blend.plan.lowpass" = "로우패스 스윕";
+"settings.player.queue.blend.plan.loop" = "루프 연장";
+"settings.player.queue.blend.plan.crossfade" = "스마트 크로스페이드";
 "settings.player.queue.empty" = "다음에 재생할 항목이 없습니다.";
 "settings.player.queue.empty_music" = "대기열에 음악이 없습니다.";
 "settings.player.queue.from" = "제공: %@";

@@ -144,6 +144,8 @@ static void publishActivity(BOOL active, SGTransitionFacts *facts, double progre
         @"style": @(facts.kind),
         @"styleName": @"crossfade",
         @"duration": @(facts.outEnd - facts.outStart),
+        @"outEnd": @(facts.outEnd),
+        @"inEnd": @(facts.inEnd),
     };
     [NSNotificationCenter.defaultCenter postNotificationName:RTAutoMixStateChanged object:nil userInfo:userInfo];
 }

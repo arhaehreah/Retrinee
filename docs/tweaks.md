@@ -1222,7 +1222,12 @@ Shared:
                   Diagnostics/AutoMixHandoffSpike.m pauses Spotify, plays four seconds from the current indexed export
                   through a private AVAudioEngine, then seeks/resumes Spotify. It is a disruptive probe, not production
                   playback, and has not established a clean audible handoff or Now Playing/Live Activity continuity;
-                  see docs/automix-spike.md. No two-deck engine is implemented.
+                  see docs/automix-spike.md. In Adaptive style, a valid analyzed plan can temporarily override
+                  Spotify's three transition preferences for its exact known-time Crossfade pair. The pre-override
+                  values are persisted before the write and restored when that transition ends, AutoMix is disabled,
+                  the pair loses its analysis, the style changes, or a stale override is found on launch
+                  (SGAutoMixPlannedOverride.m; harness/automix/check.sh). This remains a global crossfade-duration
+                  adjustment, not per-track cue-point or audio control. No two-deck engine is implemented.
     SpotifyMetadata/ Spotify's metadata service for features that ask it themselves (SGSpotifyMetadata.h): the signed-in app's own
                   spclient headers, kept only from its requests to https spclient.wg.spotify.com (KaraokeSource.x's
                   rememberHeaders; any other host or http is never kept), sent only back to that host by an ephemeral session

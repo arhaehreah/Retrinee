@@ -25,6 +25,10 @@ The app's analysis is opportunistic: AutoMix must be enabled; Spotify must be pl
 
 The queue's “Planned: …” label is a candidate plan, not an active mix. The optional “Show transition indicator” setting is off by default. When enabled, the full player pill and mini-player glyph follow the reported position inside a known Crossfade window. This is a timing inference from Spotify's configured crossfade duration and track position, not an audio-level measurement of Spotify's mixer. Spotify AutoMix cue points do not expose a proven fade window, so they never show as active.
 
+Adaptive's analyzed-pair duration is a temporary override. Before applying it, AutoMix persists the current three Spotify transition values. It restores them at the matching transition end, when AutoMix or Adaptive is turned off, when that pair has no usable analysis, or at launch if a previous process left an override marker. The metadata-based Adaptive duration remains the fallback after the planned override is cleared. `sh harness/automix/check.sh` includes cases for each restore path, pair matching, persisted recovery, and a failed restore write.
+
+On device, use Adaptive with an analyzed Pixie M4A pair and a distinctive pre-plan crossfade value. Confirm the pre-plan values return after the incoming window ends; pausing or seeking inside that window must not be mistaken for completion. Then test turning AutoMix off mid-plan, changing to a pair without usable analysis, and force-quitting while a plan marker exists followed by relaunch. AutoMix-off must finish by restoring its original pre-AutoMix settings; startup must clear any stale plan marker.
+
 On a test device, with Adaptive selected and AutoMix enabled:
 
 1. Enable “Show transition indicator” and “Transitions in the queue”; use a local playlist with both current and next tracks exported by Pixie and indexed as M4A.

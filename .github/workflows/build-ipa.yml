@@ -24,6 +24,10 @@ on:
         description: "Include Pixie native downloads (exact Spotify 9.2.0, 9.2.2 or 9.1.90 build only)"
         type: boolean
         default: true
+      enable_debug_driver:
+        description: "Build with FLEX and SG_DRIVER=1 (includes debug-only controls and the device driver)"
+        type: boolean
+        default: false
       bundle_id:
         description: "Bundle ID must match the signing App ID; extension IDs follow it (type com.spotify.client to keep Spotify's ID)"
         default: "app.retrine.player"
@@ -89,6 +93,7 @@ jobs:
           IN_REMOVE_PLUGINS: ${{ inputs.remove_plugins }}
           IN_ENABLE_WIREGUARD: ${{ inputs.enable_wireguard }}
           IN_ENABLE_PIXIE: ${{ inputs.enable_pixie }}
+          IN_ENABLE_DEBUG_DRIVER: ${{ inputs.enable_debug_driver }}
           IN_BUNDLE_ID: ${{ inputs.bundle_id }}
         shell: bash
         run: |
@@ -144,6 +149,7 @@ jobs:
               "remove_plugins": os.environ["IN_REMOVE_PLUGINS"] or "false",
               "enable_wireguard": os.environ["IN_ENABLE_WIREGUARD"] or "true",
               "enable_pixie": os.environ["IN_ENABLE_PIXIE"] or "true",
+              "enable_debug_driver": os.environ["IN_ENABLE_DEBUG_DRIVER"] or "false",
               "bundle_id": os.environ["IN_BUNDLE_ID"],
               "runner": after,
               "runner_hops": str(hops + 1),
@@ -262,12 +268,15 @@ jobs:
           BUNDLE_ID: ${{ inputs.bundle_id || 'app.retrine.player' }}
           WIREGUARD: ${{ inputs.enable_wireguard && '1' || '0' }}
           PIXIE: ${{ inputs.enable_pixie && '1' || '0' }}
+          ENABLE_DEBUG_DRIVER: ${{ inputs.enable_debug_driver && '1' || '0' }}
           MAKEFLAGS: -k
         run: |
           set -o pipefail
           # The pipeline keeps Spotify's ID when it is given none.
           if [[ "$BUNDLE_ID" == "com.spotify.client" ]]; then export BUNDLE_ID=; fi
-          if make release IPA=ipa/spotify.ipa NO_PLUGINS=${{ inputs.remove_plugins && '1' || '0' }} 2>&1 | tee "$RUNNER_TEMP/ipa-build.log"; then
+          BUILD_TARGET=release
+          if [[ "$ENABLE_DEBUG_DRIVER" == "1" ]]; then BUILD_TARGET=build; fi
+          if make "$BUILD_TARGET" IPA=ipa/spotify.ipa NO_PLUGINS=${{ inputs.remove_plugins && '1' || '0' }} 2>&1 | tee "$RUNNER_TEMP/ipa-build.log"; then
             exit 0
           else
             status=$?

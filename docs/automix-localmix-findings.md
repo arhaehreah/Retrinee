@@ -267,10 +267,23 @@ an iPhone.
 
 ### Device test list for Spotify 9.2.2
 
-Use an iPhone with Spotify 9.2.2 and a `SG_DRIVER` build with Pixie. Use a disposable test
-account and at least four queued tracks: three exported M4A tracks, then a track without a
-Pixie export. Keep the device unlocked during setup, use local Spotify playback, and turn
-repeat and the sleep timer off. Share the debug log after each run. Verify:
+The `Build IPA from your own Spotify IPA` Actions workflow defaults to `make release`, which
+excludes FLEX and sets `SG_DRIVER=0`. To build the controls, run that workflow from
+`localmix-m1` with the `enable_debug_driver` and `enable_pixie` inputs set to true; the former
+selects `make build`, includes FLEX, and compiles with `SG_DRIVER=1`. Keep `upload_method` as
+`artifacts` to download `retrine.ipa`. The new debug-driver input defaults false, so ordinary
+workflow builds remain unchanged.
+
+On the iPhone, the rows are at **Spotify Settings → Mod Settings → Audio & playback →
+AutoMix → Local Mix prototype**: **Local Mix debug**, **Force enter Local Mix (experimental)**,
+**Dry run**, and **Share debug log**. They appear only in an `SG_DRIVER` build. No restart is
+needed; the debug and force switches take effect immediately, while Dry run applies on the
+next player-state report.
+
+Use Spotify 9.2.2 with a disposable test account and at least four queued tracks: three
+exported M4A tracks, then a track without a Pixie export. Keep the device unlocked during
+setup, use local Spotify playback, and turn repeat and the sleep timer off. Share the debug
+log after each run. Verify:
 
 1. With Local Mix debug, Dry run and Force enter all off, play Spotify normally and confirm
    the experiment is inactive. Enable debug and Dry run, play a queue containing exported

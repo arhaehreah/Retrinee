@@ -280,19 +280,21 @@ repeat and the sleep timer off. Share the debug log after each run. Verify:
    and all three exported tracks play in order. Listen for gaps, overlap, silence, or Spotify
    reclaiming output/resuming. Check the log's session category/mode/options/route and
    Spotify state throughout.
-3. During that run, use lock-screen controls and AirPods for play, pause/toggle, next,
-   previous and seek. For each, check audible output stops, Spotify returns to the expected
-   occurrence and position, and play/pause state matches the command. Confirm Now Playing
-   title/artist and elapsed time follow each local track, and that no command is applied
-   twice.
+3. For each command below, start a fresh run and use lock-screen controls or AirPods for
+   play, pause/toggle, next, previous or seek. Check audible output stops, Spotify returns
+   to the expected occurrence and position, and play/pause state matches the command.
+   During each run, confirm Now Playing title/artist and elapsed time follow the local track
+   and that no command is applied twice.
 4. Let a three-track run finish naturally. Confirm Spotify hands back to the fourth,
    non-exported track at the start and resumes. Repeat with no fourth queued track and
    confirm Spotify remains at the final track's end, paused.
-5. Start separate runs and trigger: app background/lock, Bluetooth route change, incoming
-   call or Siri interruption, sleep timer, Spotify playback-state change, queue reorder,
-   explicit force-switch off and debug-switch off. Check expected vs. actual Spotify track,
-   position and state after each. Confirm logs show Spotify resuming/changing state if it
-   does, and that interruption/route exit stops the local engine.
+5. In a separate run, background/lock the phone without issuing a command: confirm local
+   audio continues and Spotify remains paused at its entry position. Then start fresh runs
+   to trigger one exit each: Bluetooth route change, incoming call or Siri interruption,
+   sleep timer expiry, Spotify playback-state change, queue reorder, force-switch off and
+   debug-switch off. Check expected vs. actual Spotify track, position and state after each.
+   Confirm logs show Spotify resuming/changing state if it does, and interruption/route exit
+   stops the local engine.
 6. Attempt entry with fewer than three queued exports, a missing export among the first
    three, repeat enabled and sleep timer active. Each must refuse before Spotify is paused.
    Observe the two-second watchdog/error exit in logs if it fires; do not induce a failure

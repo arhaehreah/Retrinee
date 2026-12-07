@@ -1228,6 +1228,12 @@ Shared:
                   the pair loses its analysis, the style changes, or a stale override is found on launch
                   (SGAutoMixPlannedOverride.m; harness/automix/check.sh). This remains a global crossfade-duration
                   adjustment, not per-track cue-point or audio control. No two-deck engine is implemented.
+                  FLEX builds have a hidden-by-release Local Mix debug switch, off by default: its dry run observes
+                  the ordered queue and read-only Pixie index, logging candidate run boundaries without sending
+                  Spotify playback commands. Its portable readiness gate blocks audible playback until the engine,
+                  session coexistence, transport/Now Playing/Live Activity/queue/mini-player ownership and hand-back
+                  are implemented and verified. There is no audible LOCAL badge or play-reporting change in this
+                  diagnostic-only prototype; see docs/automix-localmix-findings.md for the device gate.
     SpotifyMetadata/ Spotify's metadata service for features that ask it themselves (SGSpotifyMetadata.h): the signed-in app's own
                   spclient headers, kept only from its requests to https spclient.wg.spotify.com (KaraokeSource.x's
                   rememberHeaders; any other host or http is never kept), sent only back to that host by an ephemeral session

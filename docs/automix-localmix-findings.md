@@ -235,3 +235,54 @@ regression is a gate failure.
   implemented or tested.
 - This Linux environment cannot build the tweak, run Apple frameworks, or run the iPhone
   checks. See `docs/automix-testing.md` for the validation boundary.
+
+## Milestone 1 implementation status
+
+The debug-only Local Mix controls are off by default and exist only in `SG_DRIVER` builds.
+When enabled, the dry run reads Spotify state and the future queue, checks the read-only
+Pixie export index, and records candidate run boundaries. It does not pause, seek, resume,
+or otherwise send playback commands to Spotify. The bounded log contains timestamps,
+playback booleans and positions, queue-change counts, audio-session category/mode/options,
+route port types, event reasons, and numeric error codes. It omits track names, URIs,
+provider strings, route names/UIDs, tokens, and file paths.
+
+Audible Local Mix remains blocked: there is no whole-run local player or verified
+transport/Now Playing/Live Activity/queue/mini-player projection, and the audio-session
+coexistence and Spotify hand-back are unverified. The portable readiness gate requires all
+of those capabilities and reports each missing condition; the Apple wrapper leaves them
+false, including playback-engine availability. No local mode can start. Consequently
+there is no audible `LOCAL` badge or actual hand-back measurement in this implementation.
+No play-reporting hooks were changed; the effect of a future local-audio path on Spotify's
+server reporting remains unknown.
+
+### Device gate for Spotify 9.2.2
+
+Do not enable audible playback until every item passes on an iPhone with the GitHub Actions
+build for Spotify 9.2.2 and Pixie included. Use at least eight exported, indexed, analyzed
+downloads. Capture the debug log and timestamps for the first Spotify-to-local and final
+local-to-Spotify boundaries. Verify:
+
+1. Audio-session category, mode, options, output route and activation across Spotify pause,
+   local start/stop, route change, interruption and resume. Listen for gaps, overlap,
+   duplicated audio, silence or Spotify taking output back.
+2. A matched-BPM/key pair; a pair 5–8% apart; a very different-BPM pair; an abrupt-ending
+   track; and spoken word. Record both Spotify-to-local and final local-to-Spotify
+   timestamps and confirm track, position and play/pause state.
+3. Every exit: natural end of run, pause, next, previous, seek, queue reorder, shuffle or
+   repeat change, a nonlocal next item, new playback context, route change, phone call,
+   Siri interruption, backgrounding, sleep timer, injected playback/export error, and the
+   two-second watchdog. After each, confirm Spotify is on the expected occurrence,
+   position and play/pause state; any uncertain case must remain ineligible.
+4. Lock screen and AirPods play/pause/next/previous/seek; Now Playing metadata and
+   progress; Live Activity display and actions; its queue; the redesigned queue and mini
+   player; and CarPlay where available. Confirm each follows the audible local track and
+   that commands are neither lost nor applied twice.
+5. Bluetooth route changes, interruption begin/end, background/foreground, sleep timer
+   expiry, and each injected failure while checking hand-back. Repeat with a paused local
+   run and with Spotify already paused before entry.
+6. With a disposable test account, check Spotify server-side play history and Retrine
+   Listening Stats separately. Do not infer either from the local UI or player projection.
+
+Any wrong track/position/state, failed hand-back, duplicate or silent audio, lost control,
+or play-reporting/statistics regression is a gate failure. These device checks have not
+been run.

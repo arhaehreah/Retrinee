@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -50,6 +51,53 @@ typedef struct {
 uint32_t RTLocalMixBlockingReasons(RTLocalMixReadiness readiness);
 bool RTLocalMixMayEnter(RTLocalMixReadiness readiness);
 bool RTLocalMixHandoffPoint(double trackDurationSeconds, double *positionSeconds);
+
+typedef struct {
+    bool forceEnabled;
+    bool dryRun;
+    bool playbackLocal;
+    bool spotifyPlaying;
+    bool foreground;
+    bool routeKnown;
+    bool queueStable;
+    bool repeatOff;
+    bool sleepTimerOff;
+    bool allRunTracksLocalAndExported;
+    bool allRunTracksFormatCompatible;
+    bool audioSessionVerified;
+    bool remoteControlsVerified;
+    bool spotifyHandbackVerified;
+    size_t runTrackCount;
+    double startPositionSeconds;
+    double currentTrackDurationSeconds;
+} RTLocalMixExperimentReadiness;
+
+typedef enum {
+    RTLocalMixExitPause,
+    RTLocalMixExitNext,
+    RTLocalMixExitPrevious,
+    RTLocalMixExitSeek,
+    RTLocalMixExitRunEnd,
+    RTLocalMixExitError,
+    RTLocalMixExitNonLocalNext,
+    RTLocalMixExitQueueChanged,
+    RTLocalMixExitRouteChanged,
+    RTLocalMixExitInterruption,
+    RTLocalMixExitWatchdog
+} RTLocalMixExitReason;
+
+typedef struct {
+    int32_t targetIndex;
+    double targetPositionSeconds;
+    bool shouldPlay;
+    bool useSpotifyPrevious;
+} RTLocalMixHandbackPlan;
+
+bool RTLocalMixExperimentMayEnter(RTLocalMixExperimentReadiness readiness);
+bool RTLocalMixPlanHandback(RTLocalMixExitReason reason, size_t currentIndex, size_t runTrackCount,
+                            double currentPositionSeconds, double seekPositionSeconds,
+                            double currentTrackDurationSeconds, double finalTrackDurationSeconds,
+                            bool wasPlaying, bool hasTrackAfterRun, RTLocalMixHandbackPlan *plan);
 
 #ifdef __cplusplus
 }

@@ -634,11 +634,14 @@
 "settings.automix.footer.style" = "Beat-matched works only on some playlists Spotify made. For your own playlists, also turn on Mix in Spotify's queue or the playlist's ⋯ menu. Adaptive adds a blend length chosen for each pair of songs, from their tempo where Spotify gives it and from their lengths otherwise; it does not stretch or re-key a song.";
 "settings.automix.indicator.accessibility" = "AutoMix transition in progress";
 "settings.automix.indicator.label" = "AutoMix";
-"settings.automix.localmix.debug.subtitle" = "Debug build only. Off by default; no playback changes.";
+"settings.automix.localmix.badge" = "LOCAL";
+"settings.automix.localmix.debug.subtitle" = "Debug build only. Off by default; playback changes require the experimental switch.";
 "settings.automix.localmix.debug.title" = "Local Mix debug";
 "settings.automix.localmix.dryrun.subtitle" = "Observe runs and plan handoffs only; never touch Spotify playback.";
 "settings.automix.localmix.dryrun.title" = "Dry run";
-"settings.automix.localmix.gate" = "Audible local playback is fail-closed until audio-session, control routing and Spotify hand-back are verified on an iPhone.";
+"settings.automix.localmix.force.subtitle" = "Test only: pause Spotify and play the current track plus its next two exported tracks locally. Hand-back may fail.";
+"settings.automix.localmix.force.title" = "Force enter Local Mix (experimental)";
+"settings.automix.localmix.gate" = "The experimental switch bypasses unverified product-readiness checks on this debug build only. Spotify may not count local playback in its history.";
 "settings.automix.localmix.section" = "Local Mix prototype";
 "settings.automix.localmix.share.empty.message" = "Enable Local Mix debug and reproduce the diagnostic first.";
 "settings.automix.localmix.share.empty.title" = "No debug log";

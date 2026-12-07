@@ -11,7 +11,7 @@
 static const NSUInteger kLocalMixLogLimit = 512 * 1024;
 static dispatch_queue_t sg_localMixLogQueue;
 static NSURL *sg_localMixLogURL;
-static id sg_routeObserver, sg_interruptionObserver, sg_backgroundObserver, sg_inactiveObserver;
+static id sg_routeObserver, sg_interruptionObserver, sg_backgroundObserver, sg_inactiveObserver, sg_mediaResetObserver;
 static BOOL sg_localMixObserving;
 
 static BOOL debugEnabled(void) {
@@ -223,7 +223,7 @@ static NSString *blockerNames(uint32_t blockers) {
     AVAudioSessionRouteDescription *route = AVAudioSession.sharedInstance.currentRoute;
     RTLocalMixReadiness readiness = {
         .debugEnabled = debugEnabled(),
-        .dryRun = SGFlag(SGKeyLocalMixDryRun, YES),
+        .dryRun = SGFlag(SGKeyLocalMixDryRun, NO),
         .playbackLocal = SGPlayerPlaybackIsLocal(),
         .foreground = UIApplication.sharedApplication.applicationState == UIApplicationStateActive,
         .routeKnown = route.outputs.count > 0,
@@ -238,7 +238,7 @@ static NSString *blockerNames(uint32_t blockers) {
         .allTracksHaveExports = currentExport && (localFuture < future.count || allFutureExports),
         .repeatOff = repeatOff,
         .sleepTimerOff = sleepTimerOff,
-        .playbackEngineAvailable = false,
+        .playbackEngineAvailable = true,
     };
     uint32_t blockers = RTLocalMixBlockingReasons(readiness);
     appendLog([NSString stringWithFormat:
@@ -308,7 +308,9 @@ static NSString *blockerNames(uint32_t blockers) {
     if (queueChanged)
         appendLog([NSString stringWithFormat:@"event=queue-change futureCount=%lu complete=%d",
                    (unsigned long)queue.count, queueComplete]);
-    if (stateChanged || queueChanged) [self planDryRunForState:state queueComplete:queueComplete];
+    BOOL experimentEngaged = SGLocalMixExperimentalObserveState(state);
+    if ((stateChanged || queueChanged) && !experimentEngaged && SGFlag(SGKeyLocalMixDryRun, NO))
+        [self planDryRunForState:state queueComplete:queueComplete];
     _lastTrack = identity;
     _lastQueue = queue;
     _lastPlaying = state.isPlaying;
@@ -336,10 +338,11 @@ static SGLocalMixDebugObserver *observer(void) {
 static void removeSystemObservers(void) {
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     for (id token in @[sg_routeObserver ?: NSNull.null, sg_interruptionObserver ?: NSNull.null,
-                       sg_backgroundObserver ?: NSNull.null, sg_inactiveObserver ?: NSNull.null]) {
+                       sg_backgroundObserver ?: NSNull.null, sg_inactiveObserver ?: NSNull.null,
+                       sg_mediaResetObserver ?: NSNull.null]) {
         if (token != NSNull.null) [center removeObserver:token];
     }
-    sg_routeObserver = sg_interruptionObserver = sg_backgroundObserver = sg_inactiveObserver = nil;
+    sg_routeObserver = sg_interruptionObserver = sg_backgroundObserver = sg_inactiveObserver = sg_mediaResetObserver = nil;
 }
 
 static void installSystemObservers(void) {
@@ -353,9 +356,13 @@ static void installSystemObservers(void) {
             if ([note.name isEqual:AVAudioSessionInterruptionNotification]) {
                 AVAudioSessionInterruptionType type = [note.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
                 detail = [NSString stringWithFormat:@" type=%lu", (unsigned long)type];
+                SGLocalMixExperimentalHandleSystemEvent(event, type == AVAudioSessionInterruptionTypeBegan);
             } else if ([note.name isEqual:AVAudioSessionRouteChangeNotification]) {
                 AVAudioSessionRouteChangeReason reason = [note.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue];
                 detail = [NSString stringWithFormat:@" reason=%lu", (unsigned long)reason];
+                SGLocalMixExperimentalHandleSystemEvent(event, NO);
+            } else if ([note.name isEqual:AVAudioSessionMediaServicesWereResetNotification]) {
+                SGLocalMixExperimentalHandleSystemEvent(@"engine-configuration-change", NO);
             }
             appendLog([NSString stringWithFormat:@"event=%@%@; audio %@", event, detail, audioSessionSummary()]);
         });
@@ -368,6 +375,8 @@ static void installSystemObservers(void) {
         usingBlock:^(NSNotification *note) { record(note, @"background"); }];
     sg_inactiveObserver = [center addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil
         usingBlock:^(NSNotification *note) { record(note, @"will-resign-active"); }];
+    sg_mediaResetObserver = [center addObserverForName:AVAudioSessionMediaServicesWereResetNotification object:nil queue:nil
+        usingBlock:^(NSNotification *note) { record(note, @"media-services-reset"); }];
 }
 
 void SGLocalMixDebugSetEnabled(BOOL enabled) {
@@ -376,10 +385,11 @@ void SGLocalMixDebugSetEnabled(BOOL enabled) {
             SGAddPlayerStateObserver(observer());
             installSystemObservers();
             appendLog([NSString stringWithFormat:@"event=debug-enabled dryRun=%d; audio %@",
-                       SGFlag(SGKeyLocalMixDryRun, YES), audioSessionSummary()]);
+                       SGFlag(SGKeyLocalMixDryRun, NO), audioSessionSummary()]);
             SPTPlayerState *state = SGPlayerState();
             if (state) [observer() playerStateDidReport:state];
         } else {
+            SGLocalMixExperimentalStopForDebugDisable();
             removeSystemObservers();
             sg_localMixObserving = NO;
             [observer() resetState];
@@ -389,7 +399,14 @@ void SGLocalMixDebugSetEnabled(BOOL enabled) {
 }
 
 void SGLocalMixDebugInitialize(void) {
-    if (debugEnabled()) SGLocalMixDebugSetEnabled(YES);
+    if (debugEnabled()) {
+        SGLocalMixExperimentalResetOnLaunch();
+        SGLocalMixDebugSetEnabled(YES);
+    }
+}
+
+void SGLocalMixDebugLogEvent(NSString *event) {
+    appendLog([NSString stringWithFormat:@"%@; audio %@", event, audioSessionSummary()]);
 }
 
 void SGLocalMixDebugShareLog(void) {

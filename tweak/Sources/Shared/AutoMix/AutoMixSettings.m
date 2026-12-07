@@ -110,10 +110,16 @@ UIViewController *SGAutoMixSettingsPage(void) {
 #if SG_DRIVER
     SGModRow *localMixDebug = SGOptionRow(
         SGL(@"settings.automix.localmix.debug.title", @"Local Mix debug"),
-        SGL(@"settings.automix.localmix.debug.subtitle", @"Debug build only. Off by default; no playback changes."),
+        SGL(@"settings.automix.localmix.debug.subtitle", @"Debug build only. Off by default; playback changes require the experimental switch."),
         SGKeyLocalMixDebugEnabled);
     localMixDebug.changed = ^(BOOL on) { SGLocalMixDebugSetEnabled(on); };
-    SGModRow *dryRun = SGSwitchRow(
+    SGModRow *forceEnter = SGOptionRow(
+        SGL(@"settings.automix.localmix.force.title", @"Force enter Local Mix (experimental)"),
+        SGL(@"settings.automix.localmix.force.subtitle", @"Test only: pause Spotify and play the current track plus its next two exported tracks locally. Hand-back may fail."),
+        SGKeyLocalMixForceEnter);
+    forceEnter.changed = ^(BOOL on) { SGLocalMixExperimentalSetForced(on); };
+    forceEnter.waitsOn = SGKeyLocalMixDebugEnabled;
+    SGModRow *dryRun = SGOptionRow(
         SGL(@"settings.automix.localmix.dryrun.title", @"Dry run"),
         SGL(@"settings.automix.localmix.dryrun.subtitle", @"Observe runs and plan handoffs only; never touch Spotify playback."),
         SGKeyLocalMixDryRun);
@@ -125,8 +131,8 @@ UIViewController *SGAutoMixSettingsPage(void) {
     shareLog.waitsOn = SGKeyLocalMixDebugEnabled;
     [sections insertObject:SGNotedSection(
         SGL(@"settings.automix.localmix.section", @"Local Mix prototype"),
-        @[localMixDebug, dryRun, shareLog],
-        SGL(@"settings.automix.localmix.gate", @"Audible local playback is fail-closed until audio-session, control routing and Spotify hand-back are verified on an iPhone.")) atIndex:0];
+        @[localMixDebug, forceEnter, dryRun, shareLog],
+        SGL(@"settings.automix.localmix.gate", @"The experimental switch bypasses unverified product-readiness checks on this debug build only. Spotify may not count local playback in its history.")) atIndex:0];
 #endif
     SGAutoMixPage *page = [[SGAutoMixPage alloc] initWithTitle:SGL(@"settings.automix.title", @"AutoMix") intro:nil sections:sections footer:nil];
     page.preview = preview;

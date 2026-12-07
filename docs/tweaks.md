@@ -1227,8 +1227,24 @@ Shared:
                   values are persisted before the write and restored when that transition ends, AutoMix is disabled,
                   the pair loses its analysis, the style changes, or a stale override is found on launch
                   (SGAutoMixPlannedOverride.m; harness/automix/check.sh). This remains a global crossfade-duration
-                  adjustment, not per-track cue-point or audio control. No two-deck engine is implemented.
-                  FLEX builds have hidden-by-release Local Mix debug controls, off by default. Dry run observes the
+                  adjustment, not per-track cue-point or audio control. FLEX builds also have a separate
+                  Smart AutoMix page under Audio & playback, off by default and separate from Spotify's AutoMix.
+                  It requires Local Mix debug, an indexed
+                  Pixie M4A for both tracks, local foreground playback, a known output route, and analysis
+                  within the BPM (10% relative difference, or 15% for Jazz), Camelot (same/relative or adjacent
+                  same-mode key), and energy thresholds. Its style choices select 14 s (Default/Local), 12 s
+                  (Pop/Rap), or 16 s (Jazz/Slow); Smart Pick selects 12, 14 or 16 s from analyzed tempo,
+                  relative energy, and a confidence-weighted transition model, not inferred genre. The model
+                  is a deterministic hand-weighted logistic scorer, not a trained neural network or Apple's
+                  private model. While active, it temporarily disables Spotify's own
+                  Automix and Crossfade preferences, restoring their previous values when Smart AutoMix is disabled.
+                  It starts a two-node AVAudioEngine crossfade by pausing Spotify near the outgoing
+                  track's end, normalizes gain from integrated loudness, then seeks Spotify to the incoming track
+                  after the local mix. A progress bar at the player footer appears only during that active local
+                  crossfade, in either look; an eligible plan alone does not show it. It does not process Spotify's stream.
+                  It remains a debug-only experiment: Spotify UI, remote controls, queue, Live Activity and
+                  listening history do not follow the local audio, and audio-session coexistence/hand-back
+                  still require the device checks below. Dry run observes the
                   ordered queue and read-only Pixie index, logging candidate run boundaries without sending Spotify
                   playback commands. The separate experimental force switch, with dry run off, can pause Spotify and
                   play the current track plus its next two exported M4A tracks through a private AVAudioEngine, with

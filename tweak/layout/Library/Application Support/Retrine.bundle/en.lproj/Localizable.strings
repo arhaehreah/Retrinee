@@ -1825,6 +1825,7 @@
 "settings.main.screens.header" = "Screens";
 "settings.main.search_library.title" = "Search & Library";
 "settings.main.sing.title" = "Karaoke";
+"settings.main.smart_automix.title" = "Smart AutoMix";
 "settings.main.tabbar.title" = "Tab bar";
 "settings.main.vibrations.title" = "Vibrations";
 "settings.main.wireguard.title" = "WireGuard & proxy";
@@ -3115,6 +3116,7 @@
 "settings.search.recent.header" = "Recently Opened";
 "settings.search.search_library.keywords" = "browse categories chips sort grid compact carousel";
 "settings.search.sing.keywords" = "sing karaoke vocals voice remove spatial headphones";
+"settings.search.smart_automix.keywords" = "smart remix local mix crossfade tempo camelot key energy";
 "settings.search.spatial_voice.keywords" = "spatial audio surround head tracking headphone motion";
 "settings.search.tabbar.keywords" = "navigation bar tabs bottom";
 "settings.search.vibrations.keywords" = "haptics vibration haptic feedback buzz";
@@ -3154,6 +3156,31 @@
 "settings.sleep_timer.fade.1m" = "1 minute";
 "settings.sleep_timer.fade.2m" = "2 minutes";
 "settings.sleep_timer.fade.30s" = "30 s";
+
+"settings.smart_automix.enable.subtitle" = "Experimental. Mixes indexed Pixie M4A exports instead of Spotify audio, temporarily taking precedence over Spotify AutoMix and Crossfade.";
+"settings.smart_automix.enable.title" = "Enable Smart AutoMix";
+"settings.smart_automix.footer" = "Smart AutoMix is separate from Spotify's AutoMix. A mix runs only when tempo, Camelot key and energy checks pass.";
+"settings.smart_automix.indicator.label" = "Smart AutoMix crossfade";
+"settings.smart_automix.indicator.value" = "%ld%%";
+"settings.smart_automix.intro" = "Debug-build experiment. Both tracks need indexed Pixie M4A exports; Spotify controls and listening history may not reflect the local audio.";
+"settings.smart_automix.style.default" = "Default";
+"settings.smart_automix.style.footer" = "Genre names select fade lengths; they do not classify a track's genre. Jazz allows up to 15% BPM difference; other styles use 10%. Smart Pick uses the on-device model score.";
+"settings.smart_automix.style.jazz" = "Jazz";
+"settings.smart_automix.style.local" = "Local";
+"settings.smart_automix.style.note.default" = "Balanced 14-second crossfade.";
+"settings.smart_automix.style.note.jazz" = "Longer 16-second crossfade.";
+"settings.smart_automix.style.note.local" = "Balanced 14-second crossfade with a 10% BPM limit.";
+"settings.smart_automix.style.note.pop" = "Tighter 12-second crossfade.";
+"settings.smart_automix.style.note.rap" = "Tighter 12-second crossfade.";
+"settings.smart_automix.style.note.slow" = "Longer 16-second crossfade.";
+"settings.smart_automix.style.note.smart_pick" = "The on-device model chooses a 12, 14 or 16-second fade from the pair's analysis.";
+"settings.smart_automix.style.pop" = "Pop";
+"settings.smart_automix.style.rap" = "Rap";
+"settings.smart_automix.style.slow" = "Slow";
+"settings.smart_automix.style.smart_pick" = "Smart Pick";
+"settings.smart_automix.style.subtitle" = "Choose a fade profile for compatible track pairs.";
+"settings.smart_automix.style.title" = "Mix Styles";
+"settings.smart_automix.title" = "Smart AutoMix";
 
 "settings.songblock.block" = "Block This Song";
 "settings.songblock.empty" = "No blocked songs";

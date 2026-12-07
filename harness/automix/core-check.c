@@ -1,4 +1,5 @@
 #include "RTMixPlanner.h"
+#include "RTSmartMixModel.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -126,6 +127,7 @@ static RTTrackAnalysis fixture(double bpm, double energy, uint32_t key) {
     value.bpm = bpm;
     value.bpmConfidence = 0.95;
     value.beatGridRegularity = 0.95;
+    value.keyConfidence = 0.95;
     value.firstBeatSeconds = 0.0;
     value.downbeatSeconds = 0.0;
     value.introEndSeconds = 4.0;
@@ -150,6 +152,112 @@ static void testPlanner(void) {
     check(plan.style == RTMixStyleBeatmatchBassSwap && plan.incomingSkipSeconds <= 20.0 &&
           plan.outgoingTrimSeconds <= 30.0 && plan.outgoingRate > 0.9 && plan.incomingRate > 0.9,
           "stable nearby pair selects beatmatch and bounded cues");
+    check(fabs(plan.tempoDifferenceRatio - (124.0 / 120.0 - 1.0)) < 1e-9 &&
+          fabs(plan.energyDifference) < 1e-9,
+          "plan exposes exact tempo and energy differences");
+    check(RTMixPlanIsSmartRemixCompatible(&plan), "nearby tempo, Camelot key and energy pass Smart Remix gate");
+    RTSmartMixPrediction modelPrediction = RTSmartMixModelPredict(&plan, RTRAutoMixStyleDefault);
+    check(modelPrediction.eligible && modelPrediction.score >= RT_SMART_MIX_MODEL_MIN_SCORE &&
+          modelPrediction.durationSeconds == 14.0,
+          "on-device model accepts a strong pair and recommends the selected fade");
+    check(plan.transitionEnergy == 1.0 &&
+          RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStyleDefault) == 14.0 &&
+          RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStylePop) == 12.0 &&
+          RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStyleJazz) == 16.0 &&
+          RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStyleRap) == 12.0 &&
+          RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStyleSlow) == 16.0 &&
+          RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStyleSmartPick) == 12.0 &&
+          RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStyleLocal) == 14.0,
+          "mix-style profiles select their fade durations");
+    check(RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleJazz) == 0.15 &&
+          RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleLocal) == 0.10,
+          "Jazz and Local select their requested tempo tolerances");
+    plan.mixTempoBPM = 88.0;
+    check(RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStyleSmartPick) == 16.0,
+          "Smart Pick extends fades for slower music");
+    plan.mixTempoBPM = 110.0;
+    plan.transitionEnergy = 0.55;
+    check(RTMixPlanSmartRemixDuration(&plan, RTRAutoMixStyleSmartPick) == 14.0,
+          "Smart Pick uses the balanced profile for mid-tempo music");
+    modelPrediction = RTSmartMixModelPredict(&plan, RTRAutoMixStyleSmartPick);
+    check(modelPrediction.eligible && modelPrediction.durationSeconds == 14.0,
+          "Smart Pick model uses its balanced duration for a mid-tempo pair");
+
+    RTTrackAnalysis boundary = fixture(132.0, 0.55, 9);
+    plan = RTMixPlannerChoose(&out, &boundary, settings);
+    check(fabs(plan.tempoDifferenceRatio - 0.10) < 1e-9 &&
+          fabs(plan.energyDifference - 0.25) < 1e-6 &&
+          RTMixPlanIsSmartRemixCompatible(&plan) &&
+          RTMixPlanIsSmartRemixCompatibleWithTolerance(
+              &plan, RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleLocal)),
+          "Smart Remix and Local accept inclusive 10% BPM and energy boundaries");
+    modelPrediction = RTSmartMixModelPredict(&plan, RTRAutoMixStyleLocal);
+    check(modelPrediction.eligible && modelPrediction.score >= RT_SMART_MIX_MODEL_MIN_SCORE,
+          "Local model accepts a pair at its 10% boundary");
+    RTTrackAnalysis localSlowBoundary = fixture(108.0, 0.55, 9);
+    plan = RTMixPlannerChoose(&out, &localSlowBoundary, settings);
+    check(fabs(plan.tempoDifferenceRatio - 0.10) < 1e-9 &&
+          RTMixPlanIsSmartRemixCompatibleWithTolerance(
+              &plan, RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleLocal)),
+          "Local's 10% BPM tolerance is symmetric for slower incoming tracks");
+    RTTrackAnalysis lowConfidenceIncoming = fixture(124.0, 0.8, 9);
+    lowConfidenceIncoming.keyConfidence = 0.0;
+    plan = RTMixPlannerChoose(&out, &lowConfidenceIncoming, settings);
+    modelPrediction = RTSmartMixModelPredict(&plan, RTRAutoMixStyleLocal);
+    check(RTMixPlanIsSmartRemixCompatibleWithTolerance(
+              &plan, RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleLocal)) &&
+          !modelPrediction.eligible,
+          "model rejects otherwise-compatible analysis with unknown key confidence");
+    RTTrackAnalysis lowScoreIncoming = fixture(130.8, 0.56, 9);
+    lowScoreIncoming.integratedLoudnessLUFS = 9.0;
+    plan = RTMixPlannerChoose(&out, &lowScoreIncoming, settings);
+    modelPrediction = RTSmartMixModelPredict(&plan, RTRAutoMixStyleLocal);
+    check(RTMixPlanIsSmartRemixCompatibleWithTolerance(
+              &plan, RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleLocal)) &&
+          !modelPrediction.eligible && modelPrediction.score < RT_SMART_MIX_MODEL_MIN_SCORE,
+          "model rejects a hard-compatible pair with a weak combined feature score");
+    RTTrackAnalysis jazzBoundary = fixture(102.0, 0.55, 9);
+    plan = RTMixPlannerChoose(&out, &jazzBoundary, settings);
+    check(fabs(plan.tempoDifferenceRatio - 0.15) < 1e-9 &&
+          RTMixPlanIsSmartRemixCompatibleWithTolerance(&plan, RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleJazz)) &&
+          !RTMixPlanIsSmartRemixCompatibleWithTolerance(&plan, RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleLocal)),
+          "Jazz accepts the inclusive 15% BPM boundary while Local keeps 10%");
+    modelPrediction = RTSmartMixModelPredict(&plan, RTRAutoMixStyleJazz);
+    check(modelPrediction.eligible, "Jazz model accepts the inclusive 15% boundary when other evidence is strong");
+    RTTrackAnalysis jazzFastBoundary = fixture(138.0, 0.55, 9);
+    plan = RTMixPlannerChoose(&out, &jazzFastBoundary, settings);
+    check(fabs(plan.tempoDifferenceRatio - 0.15) < 1e-9 &&
+          RTMixPlanIsSmartRemixCompatibleWithTolerance(&plan, RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleJazz)),
+          "Jazz tolerance is symmetric for faster and slower incoming tracks");
+    check(RTSmartMixModelPredict(&plan, RTRAutoMixStyleJazz).eligible,
+          "Jazz model also accepts the faster 15% boundary");
+    RTTrackAnalysisDestroy(&jazzBoundary);
+    RTTrackAnalysisDestroy(&jazzFastBoundary);
+    RTTrackAnalysisDestroy(&localSlowBoundary);
+    RTTrackAnalysisDestroy(&lowConfidenceIncoming);
+    RTTrackAnalysisDestroy(&lowScoreIncoming);
+    boundary.bpm = 132.12;
+    plan = RTMixPlannerChoose(&out, &boundary, settings);
+    check(!RTMixPlanIsSmartRemixCompatible(&plan) &&
+          !RTMixPlanIsSmartRemixCompatibleWithTolerance(
+              &plan, RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyleLocal)),
+          "Smart Remix and Local reject BPM difference above 10%");
+    boundary.bpm = 132.0;
+    boundary.energy[0] = boundary.energy[1] = 0.549f;
+    plan = RTMixPlannerChoose(&out, &boundary, settings);
+    check(!RTMixPlanIsSmartRemixCompatible(&plan), "Smart Remix rejects energy mismatch above threshold");
+    boundary.energy[0] = boundary.energy[1] = 0.55f;
+    boundary.camelotNumber = 10;
+    plan = RTMixPlannerChoose(&out, &boundary, settings);
+    check(!RTMixPlanIsSmartRemixCompatible(&plan), "Smart Remix rejects a non-adjacent Camelot key");
+    boundary.camelotNumber = 8;
+    boundary.keyIsMinor = true;
+    plan = RTMixPlannerChoose(&out, &boundary, settings);
+    check(RTMixPlanIsSmartRemixCompatible(&plan), "same-number Camelot relative major/minor pair is compatible");
+    boundary.camelotNumber = 9;
+    plan = RTMixPlannerChoose(&out, &boundary, settings);
+    check(!RTMixPlanIsSmartRemixCompatible(&plan), "adjacent Camelot numbers in different modes are rejected");
+    RTTrackAnalysisDestroy(&boundary);
 
     settings.sameAlbum = true;
     settings.albumProtection = true;

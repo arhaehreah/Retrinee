@@ -213,7 +213,7 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         numbers = [NSSet setWithArray:[@"accent accent.custom adblock.ads adblock.premium adblock.searchVideos adblock.upsells aiBadges albumBackdrop amoled "
-            "artistBlock artistBlock.featured artistPhotoFade automix automix.artwork automix.show-progress automix.show-queue automix.style blockTelemetry cleanSharedLinks "
+            "artistBlock artistBlock.featured artistPhotoFade automix automix.artwork automix.remix automix.remix.style automix.show-progress automix.show-queue automix.style blockTelemetry cleanSharedLinks "
             "font gestures gestures.hold gestures.hold.speed gestures.split gestures.step haptics.controls haptics.controls.strength haptics.music haptics.music.strength "
             "haptics.music.background haptics.music.follows haptics.music.mode headgestures headgestures.chime headgestures.nod headgestures.sensitivity headgestures.shake "
             "homeGradientTint homeGradientStrength homeGradientHeight redesign.fluid.speed redesign.fluid.warp redesign.fluid.blur redesign.fluid.saturation "

@@ -5,6 +5,7 @@
 #import "SGAutoMixPixieExports.h"
 #import "RTLocalMixGate.h"
 #import "SGLocalMixDebug.h"
+#import "RTRAutoMixEngine.h"
 #import <AVFoundation/AVFoundation.h>
 #import <math.h>
 
@@ -382,6 +383,7 @@ static void installSystemObservers(void) {
 void SGLocalMixDebugSetEnabled(BOOL enabled) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (enabled) {
+            RTRAutoMixEngineSetEnabled(SGFlag(SGKeyRTRAutoMixEnabled, NO));
             SGAddPlayerStateObserver(observer());
             installSystemObservers();
             appendLog([NSString stringWithFormat:@"event=debug-enabled dryRun=%d; audio %@",
@@ -389,6 +391,7 @@ void SGLocalMixDebugSetEnabled(BOOL enabled) {
             SPTPlayerState *state = SGPlayerState();
             if (state) [observer() playerStateDidReport:state];
         } else {
+            RTRAutoMixEngineSetEnabled(NO);
             SGLocalMixExperimentalStopForDebugDisable();
             removeSystemObservers();
             sg_localMixObserving = NO;

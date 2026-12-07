@@ -2,6 +2,9 @@
 #import "AutoMix.h"
 #import "RTAnalysisCache.h"
 #import "SGAutoMixPixieExports.h"
+#if SG_DRIVER
+#import "SGLocalMixDebug.h"
+#endif
 #import "Shared/Player/PlayerState.h"
 #import "Core/SGLog.h"
 #import "Core/SGPrefs.h"
@@ -57,6 +60,16 @@ static dispatch_queue_t analysisQueue(void) {
         dispatch_set_target_queue(queue, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
     });
     return queue;
+}
+
+static BOOL analysisRequested(void) {
+    if (SGFlag(SGKeyAutoMix, NO)) return YES;
+#if SG_DRIVER
+    return SGFlag(SGKeyLocalMixDebugEnabled, NO) && SGFlag(SGKeyRTRAutoMixEnabled, NO) &&
+        !SGFlag(SGKeyLocalMixDryRun, NO) && !SGFlag(SGKeyLocalMixForceEnter, NO);
+#else
+    return NO;
+#endif
 }
 
 static BOOL decodeAndAnalyze(NSURL *url, RTTrackAnalysis *analysis, NSError **error) {
@@ -261,7 +274,7 @@ static void publishState(NSString *state) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self evaluate:state]; });
         return;
     }
-    if (!SGFlag(SGKeyAutoMix, NO) || !SGPlayerPlaybackIsLocal() || !state ||
+    if (!analysisRequested() || !SGPlayerPlaybackIsLocal() || !state ||
         state.isPaused || !state.isPlaying || state.options.repeatingTrack) {
         _requestKey = nil;
         ++_generation;

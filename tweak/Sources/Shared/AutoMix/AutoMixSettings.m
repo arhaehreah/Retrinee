@@ -7,9 +7,6 @@
 #import "Settings/SGModPage.h"
 #import "AutoMix.h"
 #import "AutoMixPreview.h"
-#if SG_DRIVER
-#import "SGLocalMixDebug.h"
-#endif
 
 // Spotify's own crossfade slider (Settings > Playback) runs from 0, which is off and is the switch here, to 12 s.
 static const double kShortest = 1, kLongest = 12, kUnread = 5;
@@ -107,33 +104,6 @@ UIViewController *SGAutoMixSettingsPage(void) {
         SGNotedSection(nil, @[toggle, style, blend], note),
         SGNotedSection(nil, player, SGL(@"settings.automix.player.footer", @"In the redesigned player. The transition indicator and progress bands show only known-time crossfades; Spotify gives no times for its beat-matched blends.")),
     ]];
-#if SG_DRIVER
-    SGModRow *localMixDebug = SGOptionRow(
-        SGL(@"settings.automix.localmix.debug.title", @"Local Mix debug"),
-        SGL(@"settings.automix.localmix.debug.subtitle", @"Debug build only. Off by default; playback changes require the experimental switch."),
-        SGKeyLocalMixDebugEnabled);
-    localMixDebug.changed = ^(BOOL on) { SGLocalMixDebugSetEnabled(on); };
-    SGModRow *forceEnter = SGOptionRow(
-        SGL(@"settings.automix.localmix.force.title", @"Force enter Local Mix (experimental)"),
-        SGL(@"settings.automix.localmix.force.subtitle", @"Test only: pause Spotify and play the current track plus its next two exported tracks locally. Hand-back may fail."),
-        SGKeyLocalMixForceEnter);
-    forceEnter.changed = ^(BOOL on) { SGLocalMixExperimentalSetForced(on); };
-    forceEnter.waitsOn = SGKeyLocalMixDebugEnabled;
-    SGModRow *dryRun = SGOptionRow(
-        SGL(@"settings.automix.localmix.dryrun.title", @"Dry run"),
-        SGL(@"settings.automix.localmix.dryrun.subtitle", @"Observe runs and plan handoffs only; never touch Spotify playback."),
-        SGKeyLocalMixDryRun);
-    dryRun.waitsOn = SGKeyLocalMixDebugEnabled;
-    SGModRow *shareLog = SGActionRow(
-        SGL(@"settings.automix.localmix.share.title", @"Share debug log"),
-        SGL(@"settings.automix.localmix.share.subtitle", @"Contains playback state and timing, not track names, IDs, tokens or device names."),
-        ^{ SGLocalMixDebugShareLog(); });
-    shareLog.waitsOn = SGKeyLocalMixDebugEnabled;
-    [sections insertObject:SGNotedSection(
-        SGL(@"settings.automix.localmix.section", @"Local Mix prototype"),
-        @[localMixDebug, forceEnter, dryRun, shareLog],
-        SGL(@"settings.automix.localmix.gate", @"The experimental switch bypasses unverified product-readiness checks on this debug build only. Spotify may not count local playback in its history.")) atIndex:0];
-#endif
     SGAutoMixPage *page = [[SGAutoMixPage alloc] initWithTitle:SGL(@"settings.automix.title", @"AutoMix") intro:nil sections:sections footer:nil];
     page.preview = preview;
     weakPage = page;

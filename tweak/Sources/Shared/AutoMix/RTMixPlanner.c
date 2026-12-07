@@ -7,6 +7,10 @@ static double clamp(double value, double low, double high) {
     return fmax(low, fmin(high, value));
 }
 
+static double confidence(double value) {
+    return isfinite(value) ? clamp(value, 0.0, 1.0) : 0.0;
+}
+
 static double maxStretch(RTMixStrength strength) {
     switch (strength) {
         case RTMixStrengthSubtle: return 0.08;
@@ -20,6 +24,21 @@ static double energyAt(const RTTrackAnalysis *analysis, size_t index) {
     if (!analysis || !analysis->energy || !analysis->energyCount) return 0.0;
     if (index >= analysis->energyCount) index = analysis->energyCount - 1;
     return analysis->energy[index];
+}
+
+static double relativeEnergyAt(const RTTrackAnalysis *analysis, size_t index) {
+    if (!analysis || !analysis->energy || !analysis->energyCount) return 0.0;
+    double maximum = 0.0;
+    for (size_t i = 0; i < analysis->energyCount; ++i)
+        maximum = fmax(maximum, analysis->energy[i]);
+    return maximum > 0.0 ? clamp(energyAt(analysis, index) / maximum, 0.0, 1.0) : 0.0;
+}
+
+static bool hasValidEnergy(const RTTrackAnalysis *analysis) {
+    if (!analysis || !analysis->energy || !analysis->energyCount) return false;
+    for (size_t i = 0; i < analysis->energyCount; ++i)
+        if (!isfinite(analysis->energy[i]) || analysis->energy[i] < 0.0f) return false;
+    return true;
 }
 
 static double keyDistance(uint32_t a, uint32_t b) {
@@ -93,6 +112,7 @@ RTMixPlan RTMixPlannerChoose(const RTTrackAnalysis *outgoing, const RTTrackAnaly
         while (outBPM > 160.0) outBPM *= 0.5;
         while (inBPM > 160.0) inBPM *= 0.5;
         double ratio = fmax(outBPM, inBPM) / fmin(outBPM, inBPM);
+        plan.tempoDifferenceRatio = fabs(inBPM - outBPM) / outBPM;
         double deviation = sqrt(ratio) - 1.0;
         if (deviation > plan.maxStretchDeviation) {
             plan.fallbackReasons |= RTMixFallbackTempoLimit;
@@ -106,8 +126,25 @@ RTMixPlan RTMixPlannerChoose(const RTTrackAnalysis *outgoing, const RTTrackAnaly
     }
 
     plan.keyDistance = keyDistance(outgoing->camelotNumber, incoming->camelotNumber);
+    plan.outgoingCamelotNumber = outgoing->camelotNumber;
+    plan.incomingCamelotNumber = incoming->camelotNumber;
+    plan.outgoingKeyIsMinor = outgoing->keyIsMinor;
+    plan.incomingKeyIsMinor = incoming->keyIsMinor;
     double outEnergy = energyAt(outgoing, outgoing->energyCount ? outgoing->energyCount - 1 : 0);
     double inEnergy = energyAt(incoming, 0);
+    plan.energyDifference = fabs(outEnergy - inEnergy);
+    if (!hasValidEnergy(outgoing) || !hasValidEnergy(incoming)) {
+        plan.fallbackReasons |= RTMixFallbackUnknownAnalysis;
+    } else {
+        plan.transitionEnergy = (relativeEnergyAt(outgoing, outgoing->energyCount - 1) +
+                                 relativeEnergyAt(incoming, 0)) * 0.5;
+    }
+    plan.loudnessDifferenceLU = incoming->integratedLoudnessLUFS - outgoing->integratedLoudnessLUFS;
+    plan.analysisConfidence = fmin(
+        fmin(confidence(outgoing->bpmConfidence), confidence(incoming->bpmConfidence)),
+        fmin(fmin(confidence(outgoing->beatGridRegularity),
+                  confidence(incoming->beatGridRegularity)),
+             fmin(confidence(outgoing->keyConfidence), confidence(incoming->keyConfidence))));
     bool highEnergyMismatch = fabs(outEnergy - inEnergy) >= 0.45;
     if (plan.keyDistance > 2.0 && highEnergyMismatch) plan.fallbackReasons |= RTMixFallbackKeyClash;
 
@@ -148,6 +185,55 @@ RTMixPlan RTMixPlannerChoose(const RTTrackAnalysis *outgoing, const RTTrackAnaly
         plan.style = RTMixStyleBeatmatchBassSwap;
     }
     return plan;
+}
+
+bool RTMixPlanIsSmartRemixCompatible(const RTMixPlan *plan) {
+    return RTMixPlanIsSmartRemixCompatibleWithTolerance(plan, 0.10);
+}
+
+bool RTMixPlanIsSmartRemixCompatibleWithTolerance(const RTMixPlan *plan, double maximumTempoDifference) {
+    if (!isfinite(maximumTempoDifference) || maximumTempoDifference < 0.0 || maximumTempoDifference > 1.0)
+        return false;
+    if (!plan || plan->style == RTMixStyleUnavailable || plan->style == RTMixStyleGapless) return false;
+    const uint32_t rejected = RTMixFallbackUnstableGrid | RTMixFallbackKeyClash |
+        RTMixFallbackAbruptEnding | RTMixFallbackLiveOrAcoustic | RTMixFallbackSpokenWord |
+        RTMixFallbackUnknownAnalysis;
+    if (plan->outgoingCamelotNumber < 1 || plan->outgoingCamelotNumber > 12 ||
+        plan->incomingCamelotNumber < 1 || plan->incomingCamelotNumber > 12) return false;
+    unsigned direct = plan->outgoingCamelotNumber > plan->incomingCamelotNumber
+        ? plan->outgoingCamelotNumber - plan->incomingCamelotNumber
+        : plan->incomingCamelotNumber - plan->outgoingCamelotNumber;
+    unsigned distance = direct < 12 - direct ? direct : 12 - direct;
+    bool harmonicKey = distance == 0 ||
+        (distance == 1 && plan->outgoingKeyIsMinor == plan->incomingKeyIsMinor);
+    return isfinite(plan->tempoDifferenceRatio) && plan->tempoDifferenceRatio <= maximumTempoDifference + 1e-9 &&
+        harmonicKey &&
+        isfinite(plan->energyDifference) && plan->energyDifference <= 0.25 + 1e-6 &&
+        !(plan->fallbackReasons & rejected);
+}
+
+double RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyle style) {
+    return style == RTRAutoMixStyleJazz ? 0.15 : 0.10;
+}
+
+double RTMixPlanSmartRemixDuration(const RTMixPlan *plan, RTRAutoMixStyle style) {
+    switch (style) {
+        case RTRAutoMixStylePop:
+        case RTRAutoMixStyleRap:
+            return 12.0;
+        case RTRAutoMixStyleJazz:
+        case RTRAutoMixStyleSlow:
+            return 16.0;
+        case RTRAutoMixStyleSmartPick:
+            if (!plan || !isfinite(plan->mixTempoBPM) || !isfinite(plan->transitionEnergy)) return 14.0;
+            if (plan->mixTempoBPM <= 90.0 || plan->transitionEnergy < 0.40) return 16.0;
+            if (plan->mixTempoBPM >= 120.0 && plan->transitionEnergy >= 0.70) return 12.0;
+            return 14.0;
+        case RTRAutoMixStyleLocal:
+        case RTRAutoMixStyleDefault:
+        default:
+            return 14.0;
+    }
 }
 
 RTMixStyle RTMixPlannerSaferStyle(RTMixStyle rejected) {

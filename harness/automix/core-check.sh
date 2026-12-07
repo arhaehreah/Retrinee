@@ -5,7 +5,7 @@ SRC=$(cd "$HERE/../../tweak/Sources/Shared/AutoMix" && pwd)
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/automix-core-check.XXXXXX")
 trap 'rm -rf "$OUT"' EXIT
 ${CC:-cc} -std=c11 -O2 -Wall -Wextra -Werror -I"$SRC" \
-    "$HERE/core-check.c" "$SRC/RTTrackAnalyzer.c" "$SRC/RTMixPlanner.c" -lm \
+    "$HERE/core-check.c" "$SRC/RTTrackAnalyzer.c" "$SRC/RTMixPlanner.c" "$SRC/RTSmartMixModel.c" -lm \
     -o "$OUT/automix-core-check"
 "$OUT/automix-core-check"
 ${CC:-cc} -std=c11 -O2 -Wall -Wextra -Werror -I"$SRC" \

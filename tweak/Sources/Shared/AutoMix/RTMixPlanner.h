@@ -21,6 +21,16 @@ typedef enum {
     RTMixStrengthBold
 } RTMixStrength;
 
+typedef enum {
+    RTRAutoMixStyleDefault = 0,
+    RTRAutoMixStylePop,
+    RTRAutoMixStyleJazz,
+    RTRAutoMixStyleRap,
+    RTRAutoMixStyleSlow,
+    RTRAutoMixStyleSmartPick,
+    RTRAutoMixStyleLocal
+} RTRAutoMixStyle;
+
 typedef struct {
     RTMixStrength strength;
     double maxIntroSkipSeconds;
@@ -61,6 +71,15 @@ typedef struct {
     double outgoingTrimSeconds;
     double incomingSkipSeconds;
     double keyDistance;
+    double tempoDifferenceRatio;
+    double energyDifference;
+    double analysisConfidence;
+    double transitionEnergy;
+    double loudnessDifferenceLU;
+    uint32_t outgoingCamelotNumber;
+    uint32_t incomingCamelotNumber;
+    bool outgoingKeyIsMinor;
+    bool incomingKeyIsMinor;
 } RTMixPlan;
 
 typedef struct {
@@ -85,6 +104,10 @@ enum {
 
 RTMixPlan RTMixPlannerChoose(const RTTrackAnalysis *outgoing, const RTTrackAnalysis *incoming,
                              RTMixSettings settings);
+bool RTMixPlanIsSmartRemixCompatible(const RTMixPlan *plan);
+bool RTMixPlanIsSmartRemixCompatibleWithTolerance(const RTMixPlan *plan, double maximumTempoDifference);
+double RTMixPlanSmartRemixTempoTolerance(RTRAutoMixStyle style);
+double RTMixPlanSmartRemixDuration(const RTMixPlan *plan, RTRAutoMixStyle style);
 RTMixStyle RTMixPlannerSaferStyle(RTMixStyle rejected);
 uint32_t RTMixQualityGateMeasure(RTMixQualityMetrics metrics);
 const char *RTMixStyleName(RTMixStyle style);

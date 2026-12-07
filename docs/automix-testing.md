@@ -1,6 +1,19 @@
 # AutoMix analysis and handoff testing
 
-The current implementation is analysis/planning plus a debug-only handoff probe. It does not render or play an AutoMix transition.
+The experimental Smart AutoMix engine can render a local-file crossfade in FLEX/debug builds; Spotify's own
+AutoMix remains separate. A candidate plan is not a running mix. The portable tests cover analysis and
+planning only, not the Apple audio engine or Spotify hand-back.
+
+In a FLEX build, open **Settings > Audio & playback > Smart AutoMix**. Turn on **Local Mix debug**, then
+**Enable Smart AutoMix**. Both tracks need indexed Pixie M4A exports. Mix Styles select a fade duration:
+Default/Local 14 s, Pop/Rap 12 s, Jazz/Slow 16 s, or Smart Pick (12/14/16 s from measured tempo and relative
+energy and the model score). Jazz accepts up to 15% tempo difference; other styles use 10%. A local
+content-scoring model weighs tempo fit, Camelot compatibility, energy similarity, analysis confidence, and
+loudness difference; strict compatibility checks remain a safety gate. Its hand-set logistic weights are not a
+trained neural model, and it does not call or contain Apple's private model. While Smart AutoMix is active, it
+temporarily suspends Spotify's AutoMix and Crossfade settings and restores their prior values when disabled.
+The footer indicator is shown only while the local engine is actively crossfading; it does not
+represent a candidate plan. The feature remains experimental and requires device validation.
 
 ## Where each check runs
 
@@ -57,4 +70,4 @@ See [automix-spike.md](./automix-spike.md) for the probe's procedure, limitation
 
 ## Not covered yet
 
-There is no production transition renderer, two-deck engine, loop extender, per-deck processing, or handoff state machine. The active UI reflects only known-time Spotify Crossfade windows; it does not prove sample-level overlap or provide a local-engine transition. Those behaviors belong to the deferred Step C and must not be inferred from these tests. The simulator and device behaviors still require Apple-platform validation; the portable harness alone is not a release qualification.
+There is no release-ready transition renderer. FLEX builds have a separate, debug-only Smart Remix prototype with a local two-deck engine and handoff state machine; it is not covered by these Adaptive tests and has not passed device validation. The active UI reflects only known-time Spotify Crossfade windows; it does not prove sample-level overlap or provide that local-engine transition. Loop extension and per-deck processing remain deferred to Step C. The simulator and device behaviors still require Apple-platform validation; the portable harness alone is not a release qualification.

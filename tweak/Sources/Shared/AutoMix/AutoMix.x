@@ -12,6 +12,7 @@
 #import "SGAutoMixPlannedOverride.h"
 #if SG_DRIVER
 #import "SGLocalMixDebug.h"
+#import "RTRAutoMixEngine.h"
 #endif
 
 @interface SPTCoreProductState : NSObject
@@ -83,6 +84,91 @@ static BOOL restorePlannedOverride(SGAutoMixOverrideRestoreReason reason,
 static void startProbe(void);
 static void startAdaptive(void);
 
+#if SG_DRIVER
+static NSString *const kSmartRemixSpotifySaved = @"vitrine.private.automix.smartSpotifySaved";
+static NSString *const kSmartRemixPreferenceWriteThreadKey = @"vitrine.private.automix.smartPreferenceWrite";
+
+static BOOL smartRemixPreferenceWrite(void) {
+    return [NSThread.currentThread.threadDictionary[kSmartRemixPreferenceWriteThreadKey] boolValue];
+}
+
+static void setSmartRemixPreferenceWrite(BOOL writing) {
+    NSMutableDictionary *threadDictionary = NSThread.currentThread.threadDictionary;
+    if (writing) threadDictionary[kSmartRemixPreferenceWriteThreadKey] = @YES;
+    else [threadDictionary removeObjectForKey:kSmartRemixPreferenceWriteThreadKey];
+}
+
+BOOL SGAutoMixSmartRemixOwnsSpotify(void) {
+    return SGFlag(SGKeyLocalMixDebugEnabled, NO) &&
+        SGFlag(SGKeyRTRAutoMixEnabled, NO) &&
+        !SGFlag(SGKeyLocalMixDryRun, NO) &&
+        !SGFlag(SGKeyLocalMixForceEnter, NO);
+}
+
+BOOL SGAutoMixSuspendForSmartRemix(BOOL suspend) {
+    if (!NSThread.isMainThread) {
+        SGLog(@"smart remix: Spotify preference arbitration must run on main");
+        return NO;
+    }
+
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSArray<NSNumber *> *saved = [defaults arrayForKey:kSmartRemixSpotifySaved];
+    if (suspend) {
+        if (!SGAutoMixSmartRemixOwnsSpotify()) return NO;
+        SGTransitionSettings now;
+        if (!SGTransitionSettingsRead(&now)) {
+            SGLog(@"smart remix: waiting for Spotify transition preferences");
+            return NO;
+        }
+        if (saved.count != 3) {
+            setSmartRemixPreferenceWrite(YES);
+            BOOL restored = restorePlannedOverride(SGAutoMixOverridePairChanged, nil, nil, nil, nil, NULL);
+            setSmartRemixPreferenceWrite(NO);
+            if (!restored || !SGTransitionSettingsRead(&now)) {
+                SGLog(@"smart remix: could not prepare Spotify preference handoff");
+                return NO;
+            }
+            [defaults setObject:@[@(now.automix), @(now.crossfade), @(now.milliseconds)]
+                         forKey:kSmartRemixSpotifySaved];
+            saved = [defaults arrayForKey:kSmartRemixSpotifySaved];
+        }
+        if (now.automix || now.crossfade) {
+            SGTransitionSettings disabled = {NO, NO, now.milliseconds};
+            setSmartRemixPreferenceWrite(YES);
+            BOOL written = SGTransitionSettingsWrite(disabled);
+            setSmartRemixPreferenceWrite(NO);
+            if (!written) {
+                SGLog(@"smart remix: could not suspend Spotify Automix and Crossfade");
+                return NO;
+            }
+        }
+        return YES;
+    }
+
+    if (saved.count != 3) return YES;
+    SGTransitionSettings current;
+    if (!SGTransitionSettingsRead(&current)) {
+        SGLog(@"smart remix: waiting to restore Spotify transition preferences");
+        return NO;
+    }
+    SGTransitionSettings before = {saved[0].boolValue, saved[1].boolValue, saved[2].integerValue};
+    setSmartRemixPreferenceWrite(YES);
+    BOOL restored = SGTransitionSettingsWrite(before);
+    setSmartRemixPreferenceWrite(NO);
+    if (!restored) {
+        SGLog(@"smart remix: could not restore Spotify Automix and Crossfade");
+        return NO;
+    }
+    [defaults removeObjectForKey:kSmartRemixSpotifySaved];
+    SGLog(@"smart remix: Spotify transition preferences restored (%@)", describe(before));
+    if (SGFlag(SGKeyAutoMix, NO) ||
+        [defaults arrayForKey:SGKeyAutoMixSaved].count == 3) {
+        SGAutoMixApply(SGFlag(SGKeyAutoMix, NO));
+    }
+    return YES;
+}
+#endif
+
 void SGAutoMixApply(BOOL on) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     SGTransitionSettings now;
@@ -90,6 +176,23 @@ void SGAutoMixApply(BOOL on) {
         SGLog(@"automix: Spotify's settings not read yet, applied once they are");
         return;
     }
+#if SG_DRIVER
+    if (SGAutoMixSmartRemixOwnsSpotify()) {
+        if (!SGAutoMixSuspendForSmartRemix(YES)) return;
+        NSArray<NSNumber *> *saved = [defaults arrayForKey:SGKeyAutoMixSaved];
+        if (on) {
+            if (saved.count != 3) {
+                NSArray<NSNumber *> *before = [defaults arrayForKey:kSmartRemixSpotifySaved];
+                if (before.count == 3) [defaults setObject:before forKey:SGKeyAutoMixSaved];
+            }
+        } else if (saved.count == 3) {
+            [defaults setObject:saved forKey:kSmartRemixSpotifySaved];
+            [defaults removeObjectForKey:SGKeyAutoMixSaved];
+        }
+        SGAutoMixAnalysisReconcile();
+        return;
+    }
+#endif
     if (!restorePlannedOverride(on ? SGAutoMixOverridePairChanged : SGAutoMixOverrideDisabled,
                                 nil, nil, nil, nil, NULL)) return;
     if (!SGTransitionSettingsRead(&now)) return;
@@ -114,6 +217,15 @@ void SGAutoMixApply(BOOL on) {
 // The saved array is there exactly while the switch has taken effect, so a mismatch is a switch flipped before
 // Spotify's settings were read. Reapplying an applied switch would undo a change made since in Settings > Playback.
 void SGAutoMixReconcile(void) {
+#if SG_DRIVER
+    if (SGAutoMixSmartRemixOwnsSpotify()) {
+        RTRAutoMixEngineSetEnabled(YES);
+        SGAutoMixApply(SGFlag(SGKeyAutoMix, NO));
+        return;
+    }
+    if ([NSUserDefaults.standardUserDefaults objectForKey:kSmartRemixSpotifySaved] &&
+        !SGAutoMixSuspendForSmartRemix(NO)) return;
+#endif
     if (!restorePlannedOverride(SGAutoMixOverrideStaleAtLaunch, nil, nil, nil, nil, NULL)) return;
     BOOL on = SGFlag(SGKeyAutoMix, NO);
     if (on != ([NSUserDefaults.standardUserDefaults arrayForKey:SGKeyAutoMixSaved].count == 3)) SGAutoMixApply(on);
@@ -132,6 +244,12 @@ SGAutoMixStyle SGAutoMixCurrentStyle(void) {
 }
 
 void SGAutoMixSetStyle(SGAutoMixStyle style) {
+#if SG_DRIVER
+    if (SGAutoMixSmartRemixOwnsSpotify()) {
+        SGSetInt(SGKeyAutoMixStyle, style);
+        return;
+    }
+#endif
     if (!restorePlannedOverride(SGAutoMixOverrideStyleChanged, nil, nil, nil, nil, NULL)) return;
     SGSetInt(SGKeyAutoMixStyle, style);
     SGTransitionSettings s;
@@ -145,6 +263,22 @@ void SGAutoMixSetSeconds(NSInteger seconds) {
         return;
     }
     s.milliseconds = seconds * 1000;
+#if SG_DRIVER
+    if (SGAutoMixSmartRemixOwnsSpotify()) {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        NSArray<NSNumber *> *saved = [defaults arrayForKey:kSmartRemixSpotifySaved];
+        if (saved.count == 3) {
+            [defaults setObject:@[saved[0], saved[1], @(s.milliseconds)] forKey:kSmartRemixSpotifySaved];
+        }
+        s.automix = NO;
+        s.crossfade = NO;
+        setSmartRemixPreferenceWrite(YES);
+        BOOL written = SGTransitionSettingsWrite(s);
+        setSmartRemixPreferenceWrite(NO);
+        if (!written) SGLog(@"smart remix: could not update the saved Spotify crossfade duration");
+        return;
+    }
+#endif
     if (SGFlag(SGKeyAutoMix, NO)) s.crossfade = YES;
     SGTransitionSettingsWrite(s);
 }
@@ -307,6 +441,9 @@ static long plannedBlendMilliseconds(NSString *fromURI, NSString *fromUID, NSStr
 
 - (void)playerStateDidReport:(SPTPlayerState *)state {
     if (!SGFlag(SGKeyAutoMix, NO) || SGInt(SGKeyAutoMixStyle, SGAutoMixBeatMatched) != SGAutoMixAdaptive) return;
+#if SG_DRIVER
+    if (SGAutoMixSmartRemixOwnsSpotify()) return;
+#endif
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self playerStateDidReport:state]; });
         return;
@@ -448,8 +585,28 @@ static void startAdaptive(void) {
 NSNotificationName const SGTransitionSettingsDidChangeNotification = @"SGTransitionSettingsDidChangeNotification";
 
 // Read after the setter batch: the facts, then whoever shows the settings.
-static void settingsChanged(void) {
+static void settingsChanged(NSUInteger field, NSInteger value) {
+    (void)field;
+    (void)value;
+#if SG_DRIVER
+    BOOL smartRemixWrite = smartRemixPreferenceWrite();
+#endif
     dispatch_async(dispatch_get_main_queue(), ^{
+#if SG_DRIVER
+        if (!smartRemixWrite) {
+            NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+            NSMutableArray<NSNumber *> *saved = [[defaults arrayForKey:kSmartRemixSpotifySaved] mutableCopy];
+            if (saved.count == 3 && field < saved.count) {
+                saved[field] = @(value);
+                [defaults setObject:saved forKey:kSmartRemixSpotifySaved];
+            }
+        }
+        if (SGAutoMixSmartRemixOwnsSpotify()) {
+            RTRAutoMixEngineSetEnabled(YES);
+        } else if ([NSUserDefaults.standardUserDefaults objectForKey:kSmartRemixSpotifySaved]) {
+            SGAutoMixSuspendForSmartRemix(NO);
+        }
+#endif
         SGAutoMixRefreshTransition();
         [NSNotificationCenter.defaultCenter postNotificationName:SGTransitionSettingsDidChangeNotification object:nil];
     });
@@ -461,15 +618,15 @@ static void settingsChanged(void) {
 %hook _TtC31Preferences_CorePreferencesImpl28SPTPreferencesImplementation
 - (void)setAudioAutomix:(BOOL)on {
     %orig;
-    settingsChanged();
+    settingsChanged(0, on);
 }
 - (void)setAudioCrossfade:(BOOL)on {
     %orig;
-    settingsChanged();
+    settingsChanged(1, on);
 }
 - (void)setAudioCrossfadeTime:(NSInteger)milliseconds {
     %orig;
-    settingsChanged();
+    settingsChanged(2, milliseconds);
 }
 %end
 %end
@@ -531,6 +688,7 @@ NSDictionary *SGAutoMixProbeCommand(NSDictionary *p, NSString **error) {
     }
 #if SG_DRIVER
     SGLocalMixDebugInitialize();
+    RTRAutoMixEngineStart();
 #endif
     SGRequireClasses(@[@"SPTCoreProductState"]);
     if (SGFlag(SGKeyAutoMix, NO)) { startProbe(); startAdaptive(); }

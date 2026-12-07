@@ -23,6 +23,10 @@
 #import "Shared/Flags/Flags.h"
 #import "Shared/AudioEffects/AudioEffectsPage.h"
 #import "Shared/AutoMix/AutoMix.h"
+#if SG_DRIVER
+#import "Shared/AutoMix/RTRAutoMixEngine.h"
+#import "Shared/AutoMix/RTRAutoMixSettingsVC.h"
+#endif
 #import "Shared/LiveActivity/LiveActivity.h"
 #import "Shared/ListeningStats/ListeningStats.h"
 #import "Shared/HeadGestures/HeadGestures.h"
@@ -221,6 +225,15 @@ static UIViewController *modSettingsPage(void) {
                                 namedFor(@"automix"),
                                 SGL(@"settings.search.automix.keywords", @"automix crossfade gapless transition mix"));
     autoMix.value = ^NSString *{ return SGAutoMixSummary(); };
+#if SG_DRIVER
+    SGModRow *smartAutoMix = foundBy(pageRow(SGL(@"settings.main.smart_automix.title", @"Smart AutoMix"),
+        @"waveform.path", SGColorRGB(0xFA2D48), ^UIViewController *{ return RTRAutoMixSettingsPage(); }),
+        namedFor(@"smartautomix"),
+        SGL(@"settings.search.smart_automix.keywords", @"smart remix local mix crossfade tempo camelot key energy"));
+    smartAutoMix.value = ^NSString *{
+        return SGFlag(SGKeyRTRAutoMixEnabled, NO) ? SGL(@"common.on", @"On") : nil;
+    };
+#endif
     SGModRow *playback = foundBy(pageRow(SGL(@"settings.playback.title", @"Playback & local files"), @"play.square.stack.fill", UIColor.systemIndigoColor,
         ^UIViewController *{ return SGPlaybackSettingsPage(); }), namedFor(@"playback"),
         SGL(@"settings.search.playback.keywords", @"sleep timer blocked artists songs lossless import load ahead prefetch"));
@@ -233,7 +246,12 @@ static UIViewController *modSettingsPage(void) {
     SGModRow *stats = foundBy(pageRow(SGL(@"settings.main.listening_stats.title", @"Listening stats"), @"chart.bar.fill", UIColor.systemBlueColor, ^UIViewController *{ return SGListeningStatsPage(); }),
         namedFor(@"listeningstats"), SGL(@"settings.search.listening_stats.keywords", @"statistics history top songs streaks charts"));
     stats.value = ^NSString *{ return SGListeningStatsSummary(); };
-    [sections addObject:SGSection(SGL(@"settings.main.audio.header", @"Audio & playback"), @[audioEffects, sing, autoMix, playback, stats])];
+    NSMutableArray<SGModRow *> *audioRows = [NSMutableArray arrayWithArray:@[audioEffects, sing, autoMix]];
+#if SG_DRIVER
+    [audioRows addObject:smartAutoMix];
+#endif
+    [audioRows addObjectsFromArray:@[playback, stats]];
+    [sections addObject:SGSection(SGL(@"settings.main.audio.header", @"Audio & playback"), audioRows)];
 
     SGModRow *lock = foundBy(pageRow(SGL(@"settings.main.lock_screen.title", @"Lock screen"), @"lock.iphone", SGColorRGB(0x32ADE6), ^UIViewController *{ return SGLockScreenWidgetPage(); }),
         namedFor(@"lockscreen"), SGL(@"settings.search.lock_screen.keywords", @"lock screen wallpaper moving artwork lyrics widget"));

@@ -43,6 +43,11 @@ FOUNDATION_EXPORT NSNotificationName const SGTransitionSettingsDidChangeNotifica
 void SGAutoMixApply(BOOL on);
 // Main thread, once Spotify's settings are read: SGAutoMixApply for a switch flipped before they were.
 void SGAutoMixReconcile(void);
+#if SG_DRIVER
+// Smart AutoMix temporarily owns Spotify's transition preferences while its local engine is enabled.
+BOOL SGAutoMixSmartRemixOwnsSpotify(void);
+BOOL SGAutoMixSuspendForSmartRemix(BOOL suspend);
+#endif
 // The style in effect: Spotify's Automix while the switch is on, the stored one while it is off.
 SGAutoMixStyle SGAutoMixCurrentStyle(void);
 void SGAutoMixSetStyle(SGAutoMixStyle style);

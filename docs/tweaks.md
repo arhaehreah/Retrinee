@@ -1228,12 +1228,20 @@ Shared:
                   the pair loses its analysis, the style changes, or a stale override is found on launch
                   (SGAutoMixPlannedOverride.m; harness/automix/check.sh). This remains a global crossfade-duration
                   adjustment, not per-track cue-point or audio control. No two-deck engine is implemented.
-                  FLEX builds have a hidden-by-release Local Mix debug switch, off by default: its dry run observes
-                  the ordered queue and read-only Pixie index, logging candidate run boundaries without sending
-                  Spotify playback commands. Its portable readiness gate blocks audible playback until the engine,
-                  session coexistence, transport/Now Playing/Live Activity/queue/mini-player ownership and hand-back
-                  are implemented and verified. There is no audible LOCAL badge or play-reporting change in this
-                  diagnostic-only prototype; see docs/automix-localmix-findings.md for the device gate.
+                  FLEX builds have hidden-by-release Local Mix debug controls, off by default. Dry run observes the
+                  ordered queue and read-only Pixie index, logging candidate run boundaries without sending Spotify
+                  playback commands. The separate experimental force switch, with dry run off, can pause Spotify and
+                  play the current track plus its next two exported M4A tracks through a private AVAudioEngine, with
+                  sequential segments and no mixing or DSP. It requires a local, foreground Spotify player, a known
+                  output route, a stable queue, repeat and sleep timer off, three exports and compatible decoded
+                  formats. It projects basic title/artist/time and play/pause/next/previous/seek commands to
+                  MPNowPlayingInfoCenter and MPRemoteCommandCenter and shows a debug LOCAL badge. Every hand-back is
+                  attempted and logged with expected and reported track/position/play state, with a two-second
+                  watchdog; this is an experiment, not a guarantee of correct Spotify restoration. It does not
+                  project Live Activity, queue UI or mini-player state, and it does not change Spotify play reporting;
+                  local playback may not appear in Spotify history. Audio-session coexistence, remote-command
+                  precedence, multi-track continuity and hand-back remain unverified on an iPhone. See
+                  docs/automix-localmix-findings.md for the exact Spotify 9.2.2 device checks.
     SpotifyMetadata/ Spotify's metadata service for features that ask it themselves (SGSpotifyMetadata.h): the signed-in app's own
                   spclient headers, kept only from its requests to https spclient.wg.spotify.com (KaraokeSource.x's
                   rememberHeaders; any other host or http is never kept), sent only back to that host by an ephemeral session

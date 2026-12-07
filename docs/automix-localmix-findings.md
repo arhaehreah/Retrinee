@@ -238,51 +238,69 @@ regression is a gate failure.
 
 ## Milestone 1 implementation status
 
-The debug-only Local Mix controls are off by default and exist only in `SG_DRIVER` builds.
-When enabled, the dry run reads Spotify state and the future queue, checks the read-only
-Pixie export index, and records candidate run boundaries. It does not pause, seek, resume,
-or otherwise send playback commands to Spotify. The bounded log contains timestamps,
-playback booleans and positions, queue-change counts, audio-session category/mode/options,
-route port types, event reasons, and numeric error codes. It omits track names, URIs,
-provider strings, route names/UIDs, tokens, and file paths.
+The controls are hidden in `SG_DRIVER` builds and default off. With debug enabled, Dry run
+logs candidate run boundaries from Spotify's queue and Pixie's read-only export index; it
+never issues Spotify playback commands. With Dry run off, the separate
+“Force enter Local Mix (experimental)” switch can play the current track and next two
+exported M4A tracks sequentially through a private `AVAudioEngine`, after pausing Spotify.
+It requires local, foreground Spotify playback, an output route, a stable queue, repeat and
+sleep timer off, three indexed exports, compatible decoded formats, and a valid current
+position. It intentionally bypasses only the unverified product-readiness checks.
 
-Audible Local Mix remains blocked: there is no whole-run local player or verified
-transport/Now Playing/Live Activity/queue/mini-player projection, and the audio-session
-coexistence and Spotify hand-back are unverified. The portable readiness gate requires all
-of those capabilities and reports each missing condition; the Apple wrapper leaves them
-false, including playback-engine availability. No local mode can start. Consequently
-there is no audible `LOCAL` badge or actual hand-back measurement in this implementation.
-No play-reporting hooks were changed; the effect of a future local-audio path on Spotify's
-server reporting remains unknown.
+The experiment projects basic title, artist, duration and elapsed time to
+`MPNowPlayingInfoCenter`, and play/pause/toggle/next/previous/seek commands to
+`MPRemoteCommandCenter`; it shows a debug `LOCAL` badge. It attempts Spotify hand-back on
+run end, local controls, Spotify state/queue changes, route/interruption changes, engine
+errors and watchdog detection. Each attempt logs its expected target and Spotify's reported
+track, position and play/pause state. A two-second watchdog detects a stalled local clock or
+Spotify leaving its parked state. The watchdog and hand-back are best-effort experimental
+behavior, not a guarantee of correct restoration.
 
-### Device gate for Spotify 9.2.2
+The bounded log includes timestamps, state transitions, audio-session category/mode/options
+and route port types, Spotify state before/after, run/exit reasons, hand-back expected vs.
+reported state, and numeric error codes. It omits track names, URIs, provider strings, route
+names/UIDs, tokens and file paths. Backgrounding does not end the run so lock-screen and
+AirPods commands can be tested. The Live Activity, queue UI and mini-player are not
+projected. Play reporting was not changed; local playback may not appear in Spotify history.
+No audio-session, remote-command, hand-back or play-reporting behavior has been verified on
+an iPhone.
 
-Do not enable audible playback until every item passes on an iPhone with the GitHub Actions
-build for Spotify 9.2.2 and Pixie included. Use at least eight exported, indexed, analyzed
-downloads. Capture the debug log and timestamps for the first Spotify-to-local and final
-local-to-Spotify boundaries. Verify:
+### Device test list for Spotify 9.2.2
 
-1. Audio-session category, mode, options, output route and activation across Spotify pause,
-   local start/stop, route change, interruption and resume. Listen for gaps, overlap,
-   duplicated audio, silence or Spotify taking output back.
-2. A matched-BPM/key pair; a pair 5–8% apart; a very different-BPM pair; an abrupt-ending
-   track; and spoken word. Record both Spotify-to-local and final local-to-Spotify
-   timestamps and confirm track, position and play/pause state.
-3. Every exit: natural end of run, pause, next, previous, seek, queue reorder, shuffle or
-   repeat change, a nonlocal next item, new playback context, route change, phone call,
-   Siri interruption, backgrounding, sleep timer, injected playback/export error, and the
-   two-second watchdog. After each, confirm Spotify is on the expected occurrence,
-   position and play/pause state; any uncertain case must remain ineligible.
-4. Lock screen and AirPods play/pause/next/previous/seek; Now Playing metadata and
-   progress; Live Activity display and actions; its queue; the redesigned queue and mini
-   player; and CarPlay where available. Confirm each follows the audible local track and
-   that commands are neither lost nor applied twice.
-5. Bluetooth route changes, interruption begin/end, background/foreground, sleep timer
-   expiry, and each injected failure while checking hand-back. Repeat with a paused local
-   run and with Spotify already paused before entry.
-6. With a disposable test account, check Spotify server-side play history and Retrine
-   Listening Stats separately. Do not infer either from the local UI or player projection.
+Use an iPhone with Spotify 9.2.2 and a `SG_DRIVER` build with Pixie. Use a disposable test
+account and at least four queued tracks: three exported M4A tracks, then a track without a
+Pixie export. Keep the device unlocked during setup, use local Spotify playback, and turn
+repeat and the sleep timer off. Share the debug log after each run. Verify:
+
+1. With Local Mix debug, Dry run and Force enter all off, play Spotify normally and confirm
+   the experiment is inactive. Enable debug and Dry run, play a queue containing exported
+   tracks, and confirm the log reports run/handoff plans while Spotify playback is unchanged.
+2. Turn Dry run off. Start Spotify on the first exported track and enable Force enter. Check
+   that Spotify pauses at its current position, the LOCAL badge appears, local audio begins,
+   and all three exported tracks play in order. Listen for gaps, overlap, silence, or Spotify
+   reclaiming output/resuming. Check the log's session category/mode/options/route and
+   Spotify state throughout.
+3. During that run, use lock-screen controls and AirPods for play, pause/toggle, next,
+   previous and seek. For each, check audible output stops, Spotify returns to the expected
+   occurrence and position, and play/pause state matches the command. Confirm Now Playing
+   title/artist and elapsed time follow each local track, and that no command is applied
+   twice.
+4. Let a three-track run finish naturally. Confirm Spotify hands back to the fourth,
+   non-exported track at the start and resumes. Repeat with no fourth queued track and
+   confirm Spotify remains at the final track's end, paused.
+5. Start separate runs and trigger: app background/lock, Bluetooth route change, incoming
+   call or Siri interruption, sleep timer, Spotify playback-state change, queue reorder,
+   explicit force-switch off and debug-switch off. Check expected vs. actual Spotify track,
+   position and state after each. Confirm logs show Spotify resuming/changing state if it
+   does, and that interruption/route exit stops the local engine.
+6. Attempt entry with fewer than three queued exports, a missing export among the first
+   three, repeat enabled and sleep timer active. Each must refuse before Spotify is paused.
+   Observe the two-second watchdog/error exit in logs if it fires; do not induce a failure
+   that risks losing the current Spotify position.
+7. Check Spotify history and Retrine Listening Stats separately after playback. Local audio
+   may not be counted. Live Activity, queue UI and mini-player projection are explicitly
+   not implemented and are not pass criteria for this experiment.
 
 Any wrong track/position/state, failed hand-back, duplicate or silent audio, lost control,
-or play-reporting/statistics regression is a gate failure. These device checks have not
-been run.
+or play-reporting/statistics regression is a failure: disable the force switch and stop the
+test. These device checks have not been run.

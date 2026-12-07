@@ -10,6 +10,9 @@
 #import "AutoMixAdaptive.h"
 #import "SGAutoMixAnalysis.h"
 #import "SGAutoMixPlannedOverride.h"
+#if SG_DRIVER
+#import "SGLocalMixDebug.h"
+#endif
 
 @interface SPTCoreProductState : NSObject
 - (NSString *)stringForKey:(NSString *)key;
@@ -526,6 +529,9 @@ NSDictionary *SGAutoMixProbeCommand(NSDictionary *p, NSString **error) {
     } else {
         SGLog(@"automix: transition preference API unavailable");
     }
+#if SG_DRIVER
+    SGLocalMixDebugInitialize();
+#endif
     SGRequireClasses(@[@"SPTCoreProductState"]);
     if (SGFlag(SGKeyAutoMix, NO)) { startProbe(); startAdaptive(); }
     dispatch_async(dispatch_get_main_queue(), ^{ SGAutoMixStartTransitionObserver(); });

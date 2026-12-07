@@ -711,6 +711,16 @@
 "settings.automix.blendlength.title" = "블렌드 길이";
 "settings.automix.footer.note" = "AutoMix를 사용하려면 Premium이 필요합니다. 무료 계정은 'Premium, 광고 및 개인정보 보호'에서 'Premium 위장'을 켜세요.";
 "settings.automix.footer.style" = "비트 일치는 Spotify가 만든 일부 플레이리스트에만 적용됩니다. 내 플레이리스트는 Spotify 대기열이나 플레이리스트 화면의 ⋯ 메뉴에서 믹스도 켜세요.";
+"settings.automix.localmix.debug.subtitle" = "디버그 빌드 전용입니다. 기본적으로 꺼져 있으며 재생에 영향을 주지 않습니다.";
+"settings.automix.localmix.debug.title" = "로컬 믹스 디버그";
+"settings.automix.localmix.dryrun.subtitle" = "재생 구간을 관찰하고 전환 시점을 계획합니다. Spotify 재생은 변경하지 않습니다.";
+"settings.automix.localmix.dryrun.title" = "드라이 런";
+"settings.automix.localmix.gate" = "오디오 세션, 제어 라우팅 및 Spotify 복귀 동작이 iPhone에서 검증될 때까지 실제 로컬 재생은 차단됩니다.";
+"settings.automix.localmix.section" = "로컬 믹스 프로토타입";
+"settings.automix.localmix.share.empty.message" = "먼저 로컬 믹스 디버그를 켜고 진단을 재현하세요.";
+"settings.automix.localmix.share.empty.title" = "디버그 로그 없음";
+"settings.automix.localmix.share.subtitle" = "재생 상태와 시간 정보가 포함되며 트랙 이름, ID, 토큰 및 기기 이름은 포함되지 않습니다.";
+"settings.automix.localmix.share.title" = "디버그 로그 공유";
 "settings.automix.player.footer" = "재설계 플레이어에서 적용됩니다. 전환 표시기와 진행 밴드는 시각을 알 수 있는 크로스페이드만 표시합니다. Spotify 비트 일치 믹스는 시각 정보가 없습니다.";
 "settings.automix.indicator.label" = "AutoMix";
 "settings.automix.preview.accessibility" = "AutoMix, %@, %@";
